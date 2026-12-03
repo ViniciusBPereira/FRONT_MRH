@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import "./radar360dashboard.css";
 
+import { useAuth } from '../../platform/Auth';
 import { api } from "../../services/api";
 
 import NovaVisita from "./novavisita.jsx";
@@ -51,7 +52,7 @@ const TABS = [
 ============================================================ */
 
 function getAuthConfig() {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("platform.token");
 
   return {
     headers: {
@@ -392,11 +393,16 @@ function IndicatorChart({ metric, data }) {
 ============================================================ */
 
 export default function Radar360Dashboard() {
+  const { can } = useAuth();
+  const featureOf = {contract:'contracts',visit:'visits',tracking:'tracking',actions:'actions',punctual:'punctual'};
+  const visibleTabs = TABS.filter(t=>!featureOf[t.id] || can('radar360',featureOf[t.id]));
   /* ==========================================================
      ESTADO
   ========================================================== */
 
-  const [activeTab, setActiveTab] = useState("dashboard");
+  const [requestedTab, setRequestedTab] = useState("dashboard");
+  const activeTab = !featureOf[requestedTab] || can('radar360',featureOf[requestedTab]) ? requestedTab : 'dashboard';
+  const setActiveTab = tab => { if(!featureOf[tab] || can('radar360',featureOf[tab])) setRequestedTab(tab); };
 
   const [loading, setLoading] = useState(true);
 
@@ -445,11 +451,11 @@ export default function Radar360Dashboard() {
       setActionPlans(getArrayResponse(actionsResponse));
       setPunctualActions(getArrayResponse(punctualActionsResponse));
     } catch (err) {
-      console.error("Erro ao carregar dados do Radar 360:", err);
+      console.error("Erro ao carregar dados do BP(Radar 360):", err);
 
       setError(
         err?.response?.data?.message ||
-          "Não foi possível carregar os dados do Radar 360.",
+          "Não foi possível carregar os dados do BP(Radar 360).",
       );
     } finally {
       setLoading(false);
@@ -1139,7 +1145,7 @@ export default function Radar360Dashboard() {
 
       <header className="radar-header">
         <div className="radar-title">
-          <span className="radar-eyebrow">RADAR 360</span>
+          <span className="radar-eyebrow">BP(Radar 360)</span>
 
           <h1>Gestão de risco por contrato</h1>
 
@@ -1261,7 +1267,7 @@ export default function Radar360Dashboard() {
       ====================================================== */}
 
       <nav className="radar-tabs">
-        {TABS.map((tab) => (
+        {visibleTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -1309,7 +1315,7 @@ export default function Radar360Dashboard() {
                 <h2>{contratoAtual ? `Situação • CR ${contratoAtual.cr}` : "Situação da carteira"}</h2>
               </div>
               <button className="overview-text-button" type="button"
-                onClick={() => setActiveTab("contract")}>Gerenciar contratos</button>
+                disabled={!can("radar360","contracts")} onClick={() => setActiveTab("contract")}>Gerenciar contratos</button>
             </div>
             {contratoAtual ? (
               <div className="overview-selected-contract">
@@ -1466,7 +1472,7 @@ export default function Radar360Dashboard() {
                 <strong>{summary.actionPlans}</strong>
               </div>
               <button className="overview-text-button" type="button"
-                onClick={() => setActiveTab("actions")}>Ver detalhes na aba Plano de Ação</button>
+                disabled={!can("radar360","actions")} onClick={() => setActiveTab("actions")}>Ver detalhes na aba Plano de Ação</button>
             </article>
           </section>
 

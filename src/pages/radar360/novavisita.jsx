@@ -195,7 +195,7 @@ export default function NovaVisita({
   // ============================================================
 
   const authHeader = () => ({
-    Authorization: `Bearer ${localStorage.getItem("token")}`,
+    Authorization: `Bearer ${sessionStorage.getItem("platform.token")}`,
   });
 
   // ============================================================

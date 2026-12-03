@@ -1,72 +1,30 @@
-# ===============================
-# DependÃªncias
-# ===============================
-node_modules/
-
-# ===============================
-# Build / Dist
-# ===============================
-dist/
-build/
-
-# ===============================
-# Vite
-# ===============================
-.vite/
-
-# ===============================
-# Logs
-# ===============================
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# ===============================
-# VariÃ¡veis de ambiente
-# ===============================
+**/node_modules/
+**/dist/
+**/.env
+backend.env
 .env
+local.env
+**/.local/
+**/uploads/
+runtime/
+migration/
+backups/
+*.log
+
+**/automation-storage/
+**/workspaces/
+**/config.json
+**/__pycache__/
+**/.venv/
+
+# Credenciais e exportações produzidas no servidor
 .env.*
 !.env.example
-
-# ===============================
-# Cache
-# ===============================
-.cache/
-.eslintcache
-
-# ===============================
-# IDEs / Editores
-# ===============================
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-
-# ===============================
-# Sistema Operacional
-# ===============================
-.DS_Store
-Thumbs.db
-
-# ===============================
-# Testes / Coverage
-# ===============================
-coverage/
-
-# ===============================
-# TypeScript (se usar)
-# ===============================
-*.tsbuildinfo
-
-# ===============================
-# Storybook (se usar)
-# ===============================
-storybook-static/
-
-# ===============================
-# Misc
-# ===============================
-*.log
+*.env
+*.dump
+*.backup
+*.pem
+*.pfx
+.pgpass
+SHA256SUMS
+*.pyc

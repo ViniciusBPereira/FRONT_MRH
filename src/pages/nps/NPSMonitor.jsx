@@ -6,13 +6,10 @@ import {
   FiUploadCloud, FiUserCheck, FiUsers, FiX,
 } from 'react-icons/fi';
 import './npsmonitor.css';
+import { api as platformApi } from '../../services/api';
+import { useAuth } from '../../platform/Auth';
 
-// Mantém a rota pública que já existe no backend.
-const API_BASE = (import.meta.env.VITE_API_BASE || 'https://api-info.xyz/api').replace(/\/+$/, '');
-const API_URL = `${API_BASE}/melhorias`;
 const POLL_MS = 12000;
-// true: bloqueia os botões de gravação; false: reativa os inputs.
-const SOMENTE_CONSULTA = true;
 const freshState = () => ({ guests: [], managers: [], eventTitle: 'Evento Grupo GPS' });
 const newGuest = () => ({ name: '', group: 'interno', detail: '', clientGroup: '', managerId: '' });
 const newManager = () => ({ name: '', phone: '', verified: false });
@@ -24,44 +21,10 @@ const dateTime = (v) => v ? new Date(v).toLocaleString('pt-BR', { dateStyle: 'sh
 const initials = (v) => { const words = String(v || '?').trim().split(/\s+/); return (words[0][0] + (words.length > 1 ? words.at(-1)[0] : '')).toUpperCase(); };
 const matches = (g, term, managers) => normalize([g.name, g.detail, g.clientGroup, managers[g.managerId]?.name].join(' ')).includes(normalize(term));
 
-async function api(acao, payload = {}) {
-  const response = await fetch(API_URL, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store', body: JSON.stringify({ acao, ...payload }),
-  });
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body?.sucesso) throw new Error(body?.mensagem || `Erro HTTP ${response.status}`);
-  return body.data;
-}
-
-function Sky() {
-  const ref = useRef(null);
-  useEffect(() => {
-    const canvas = ref.current, ctx = canvas?.getContext('2d');
-    if (!ctx) return;
-    let stars = [], raf = 0, w = 0, h = 0;
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth; h = window.innerHeight;
-      canvas.width = w * ratio; canvas.height = h * ratio;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      let seed = 7827; const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-      stars = Array.from({ length: Math.min(70, Math.max(28, Math.round(w*h/24000))) }, () => ({ x: random()*w, y: random()*h, p: random()*6.28 }));
-    };
-    const draw = (t) => {
-      ctx.clearRect(0,0,w,h);
-      const dots = stars.map(s => ({x:s.x+Math.sin(t/13000+s.p)*3, y:s.y+Math.cos(t/16000+s.p)*3}));
-      dots.forEach((a,i) => {
-        ctx.fillStyle = 'rgba(16,244,170,.76)'; ctx.beginPath(); ctx.arc(a.x,a.y,1,0,Math.PI*2); ctx.fill();
-        dots.slice(i+1).forEach(b => { const d=Math.hypot(a.x-b.x,a.y-b.y); if(d<100){ctx.strokeStyle=`rgba(7,187,195,${.13*(1-d/100)})`;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();} });
-      });
-      if (!reduced) raf=requestAnimationFrame(draw);
-    };
-    resize(); draw(0); window.addEventListener('resize', resize);
-    return () => {cancelAnimationFrame(raf);window.removeEventListener('resize',resize);};
-  }, []);
-  return <canvas className="gpsr-stars" ref={ref} aria-hidden="true" />;
+async function api(acao,payload={}) {
+  const {data}=await platformApi.post('/eventos/presencas',{acao,...payload});
+  if(!data.sucesso) throw new Error(data.mensagem || 'Falha na operação.');
+  return data.data;
 }
 
 function Overlay({ title, eyebrow, children, close, large = false }) {
@@ -78,7 +41,7 @@ function Overlay({ title, eyebrow, children, close, large = false }) {
   </div>;
 }
 
-function GuestEditor({ source, managers, busy, save, close, toggleWithdrawal }) {
+function GuestEditor({ source, managers, busy, save, close }) {
   const [g, setG] = useState(() => ({...newGuest(), ...source, managerId: source?.managerId || ''}));
   const [mode,setMode] = useState('unico'); const [names,setNames] = useState('');
   const patch=(k,v)=>setG(prev=>({...prev,[k]:v}));
@@ -93,8 +56,7 @@ function GuestEditor({ source, managers, busy, save, close, toggleWithdrawal }) 
       : <label>Um nome por linha<textarea required rows={6} value={names} onChange={e=>setNames(e.target.value)} placeholder={'Maria Silva\nJoão Oliveira\nAna Souza'}/></label>}
     <div className="gpsr-form-cols"><label>Tipo de convidado<select value={g.group} onChange={e=>patch('group',e.target.value)}><option value="interno">Interno</option><option value="cliente">Cliente</option></select></label><label>{g.group==='cliente'?'Empresa / cliente':'Cargo / área'}<input value={g.detail} maxLength={160} onChange={e=>patch('detail',e.target.value)} placeholder="Opcional"/></label></div>
     {g.group==='cliente' && <label>Gerente responsável<select value={g.managerId} onChange={e=>patch('managerId',e.target.value)}><option value="">Não vinculado</option>{managers.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>}
-    {source && !source.arrivedAt && <button className="gpsr-btn ghost" type="button" disabled={SOMENTE_CONSULTA||busy} onClick={()=>toggleWithdrawal(source)}>{source.withdrawnAt?<><FiRefreshCw/> Reverter desistência</>:<><FiX/> Marcar como desistente</>}</button>}
-    <div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className="gpsr-btn primary" disabled={SOMENTE_CONSULTA||busy} type="submit"><FiCheck/>{busy?'Salvando...':'Salvar'}</button></div>
+    <div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className="gpsr-btn primary" disabled={busy} type="submit"><FiCheck/>{busy?'Salvando...':'Salvar'}</button></div>
   </form>;
 }
 
@@ -107,7 +69,7 @@ function ManagerEditor({ source, busy, close, save }) {
       <input id="gpsr-gerente-telefone-conferido" type="checkbox" checked={!!g.verified} onChange={e=>setG({...g,verified:e.target.checked})}/>
       <label htmlFor="gpsr-gerente-telefone-conferido">Conferi o telefone deste gerente</label>
     </div>
-    <div className="gpsr-modal-actions gpsr-modal-actions--pair"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className="gpsr-btn primary" type="submit" disabled={SOMENTE_CONSULTA||busy}><FiCheck/> Salvar gerente</button></div>
+    <div className="gpsr-modal-actions gpsr-modal-actions--pair"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className="gpsr-btn primary" type="submit" disabled={busy}><FiCheck/> Salvar gerente</button></div>
   </form>;
 }
 
@@ -253,13 +215,14 @@ function ImportSheet({ busy, onImport, close }) {
       <div className="gpsr-import-controls"><label>Aba da planilha<select value={selection} onChange={e=>setSelection(e.target.value)}><option value="todas">Todas as abas (sem repetir nomes)</option>{preview.map(s=><option value={s.name} key={s.name}>{s.name} ({s.rows.length} linhas)</option>)}</select></label><div><strong>{parsed.guests.length}</strong><span>pessoas identificadas</span></div><div><strong>{parsed.ignored}</strong><span>linhas descartadas/repetidas</span></div></div>
       <div className="gpsr-import-preview"><div className="gpsr-preview-head"><strong>Prévia antes de salvar</strong><span>{fileName}</span></div>{parsed.guests.slice(0,10).map((g,i)=><div className="gpsr-preview-line" key={i}><span>{g.name}</span><small>{g.group==='cliente'?'Cliente':'Interno'}{g.clientGroup?` · ${g.clientGroup}`:''}{g.managerName?` · ${g.managerName}`:''}</small></div>)}{parsed.guests.length>10&&<p className="gpsr-hint">+ {parsed.guests.length-10} convidados na importação</p>}{!parsed.guests.length&&<p className="gpsr-hint">Nenhum nome reconhecido. Confira os cabeçalhos da aba.</p>}</div>
       <p className="gpsr-hint">Duplicados já existentes serão ignorados. Novos gerentes serão criados com telefone não validado. Nenhuma presença anterior será apagada.</p>
-      <div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button type="button" disabled={SOMENTE_CONSULTA||busy||!parsed.guests.length||parsed.guests.length>500} className="gpsr-btn primary" onClick={()=>onImport(parsed.guests)}><FiUploadCloud/>{busy?'Importando...':`Importar ${parsed.guests.length} nomes`}</button></div>
+      <div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button type="button" disabled={busy||!parsed.guests.length||parsed.guests.length>500} className="gpsr-btn primary" onClick={()=>onImport(parsed.guests)}><FiUploadCloud/>{busy?'Importando...':`Importar ${parsed.guests.length} nomes`}</button></div>
       {parsed.guests.length>500&&<p className="gpsr-import-error">Limite de 500 pessoas por importação. Selecione uma aba de cada vez.</p>}
     </>}
   </div>;
 }
 
 export default function NPSMonitor() {
+  const { can } = useAuth();
   const [data,setData]=useState(freshState);
   const [loaded,setLoaded]=useState(false), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const [view,setView]=useState('recepcao'), [query,setQuery]=useState(''), [focusQuery,setFocusQuery]=useState('');
@@ -397,12 +360,10 @@ export default function NPSMonitor() {
   },[focus]);
   const guests=data.guests||[],managers=data.managers||[];
   const byManager=useMemo(()=>Object.fromEntries(managers.map(m=>[m.id,m])),[managers]);
-  const present=guests.filter(g=>g.arrivedAt).length;
-  const withdrawn=guests.filter(g=>!g.arrivedAt && g.withdrawnAt).length;
-  const pending=guests.length-present-withdrawn,percent=guests.length?Math.round(present/guests.length*100):0;
+  const present=guests.filter(g=>g.arrivedAt).length, pending=guests.length-present,percent=guests.length?Math.round(present/guests.length*100):0;
   const recent=useMemo(()=>guests.filter(g=>g.arrivedAt).slice().sort((a,b)=>Date.parse(b.arrivedAt)-Date.parse(a.arrivedAt)).slice(0,5),[guests]);
-  const filtered=useMemo(()=>guests.filter(g=>matches(g,query,byManager)).filter(g=>group==='todos'||group===g.group).filter(g=>status==='todos'||(status==='presentes'?!!g.arrivedAt:status==='desistentes'?(!g.arrivedAt&&!!g.withdrawnAt):(!g.arrivedAt&&!g.withdrawnAt))).slice().sort((a,b)=>sort==='az'?a.name.localeCompare(b.name,'pt-BR'):sort==='recent'?(Date.parse(b.arrivedAt)||0)-(Date.parse(a.arrivedAt)||0):(a.arrivedAt?1:a.withdrawnAt?2:0)-(b.arrivedAt?1:b.withdrawnAt?2:0)||a.name.localeCompare(b.name,'pt-BR')),[guests,query,group,status,sort,byManager]);
-  const focused=useMemo(()=>guests.filter(g=>matches(g,focusQuery,byManager)).slice().sort((a,b)=>(a.arrivedAt?1:a.withdrawnAt?2:0)-(b.arrivedAt?1:b.withdrawnAt?2:0)||a.name.localeCompare(b.name,'pt-BR')).slice(0,8),[guests,focusQuery,byManager]);
+  const filtered=useMemo(()=>guests.filter(g=>matches(g,query,byManager)).filter(g=>group==='todos'||group===g.group).filter(g=>status==='todos'||(status==='presentes'?!!g.arrivedAt:!g.arrivedAt)).slice().sort((a,b)=>sort==='az'?a.name.localeCompare(b.name,'pt-BR'):sort==='recent'?(Date.parse(b.arrivedAt)||0)-(Date.parse(a.arrivedAt)||0):Number(!!a.arrivedAt)-Number(!!b.arrivedAt)||a.name.localeCompare(b.name,'pt-BR')),[guests,query,group,status,sort,byManager]);
+  const focused=useMemo(()=>guests.filter(g=>matches(g,focusQuery,byManager)).slice().sort((a,b)=>Number(!!a.arrivedAt)-Number(!!b.arrivedAt)||a.name.localeCompare(b.name,'pt-BR')).slice(0,8),[guests,focusQuery,byManager]);
   const quick=filtered.slice(0,6);
   const mutate=useCallback(async (acao,payload)=>{
     if(busyRef.current)return null;
@@ -416,13 +377,7 @@ export default function NPSMonitor() {
     finally{busyRef.current=false;setBusy(false);}
   },[notify]);
   const close=()=>setDialog(null);
-  function toggleWithdrawal(g){
-    if(g.arrivedAt){notify('Este convidado já possui presença confirmada.');return;}
-    const desistente=!g.withdrawnAt;
-    setDialog({type:'confirm',title:desistente?'Registrar desistência?':'Reverter desistência?',message:desistente?`Marcar ${g.name} como desistente, mantendo seu cadastro?`:`Voltar ${g.name} para a lista de aguardando?`,button:desistente?'Confirmar desistência':'Reverter desistência',danger:desistente,confirm:async()=>{if(await mutate('definirDesistencia',{id:g.id,desistente})){close();notify(desistente?'Desistência registrada.':'Convidado voltou para aguardando.');}}});
-  }
-  async function checkin(g){
-    if(g.withdrawnAt){notify('Reverta a desistência na lista de convidados antes do check-in.');return;}
+  async function checkin(g){if(!can('eventos','checkin'))return;
     if(g.arrivedAt){setDialog({type:'confirm',title:'Desfazer presença?',message:`Remover o registro de chegada de ${g.name}, feito às ${dateTime(g.arrivedAt)}?`,button:'Desfazer presença',danger:true,confirm:async()=>{if(await mutate('definirPresenca',{id:g.id,presente:false})){close();notify('Presença removida.');}}});return;}
     const result=await mutate('definirPresenca',{id:g.id,presente:true});if(result){setSuccess({...g,...result});notify('Check-in confirmado.');}
   }
@@ -495,43 +450,43 @@ export default function NPSMonitor() {
     api('registrarWhatsappAberto', { id: g.id }).catch(() => {});
     setSuccess(null);
   }
-  function exportCSV(){
-    const cols=[['Nome','Categoria','Empresa / Área','Gerente','Presença','Chegada']];
-    guests.forEach(g=>cols.push([g.name,g.group==='cliente'?'Cliente':'Interno',g.clientGroup||g.detail||'',byManager[g.managerId]?.name||'',g.arrivedAt?'Presente':g.withdrawnAt?'Desistente':'Pendente',dateTime(g.arrivedAt)]));
-    const esc=(v)=>{const s=String(v??'');return '"'+(/^[=+@\-\t\r]/.test(s)?"'"+s:s).replace(/"/g,'""')+'"';};
-    const url=URL.createObjectURL(new Blob(['\ufeff'+cols.map(x=>x.map(esc).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
-    const a=document.createElement('a');a.href=url;a.download='grupo-gps-presencas.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+  async function exportCSV(){
+    if(!can('eventos','export')) return;
+    try {
+      const {data}=await platformApi.get('/eventos/export/csv',{responseType:'blob'});
+      const url=URL.createObjectURL(data);const a=document.createElement('a');a.href=url;a.download='presencas-evento.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+    } catch {notify('Não foi possível exportar a lista.');}
   }
-  const canWa=g=>g.group==='cliente'&&!!g.arrivedAt&&!!byManager[g.managerId]?.verified&&/^\d{12,15}$/.test(toPhone(byManager[g.managerId]?.phone));
+  const canWa=g=>can('eventos','checkin')&&g.group==='cliente'&&!!g.arrivedAt&&!!byManager[g.managerId]?.verified&&/^\d{12,15}$/.test(toPhone(byManager[g.managerId]?.phone));
   const avatar=(g)=><span className={`gpsr-avatar ${g.arrivedAt?'present':''}`}>{initials(g.name)}{g.arrivedAt&&<i><FiCheck/></i>}</span>;
   const row=(g,small=false)=><article key={g.id} className={`gpsr-person ${g.arrivedAt?'arrived':''} ${small?'compact':''}`}>
     {avatar(g)}
     <div className="gpsr-person-details"><strong title={g.name}>{g.name}</strong><small>{g.clientGroup||g.detail||'Grupo GPS'} · {g.group==='cliente'?'Cliente':'Interno'}</small>{g.group==='cliente'&&byManager[g.managerId]&&<small>Gerente: {byManager[g.managerId].name}</small>}</div>
     {!small&&<span className={`gpsr-type ${g.group==='cliente'?'client':''}`}>{g.group==='cliente'?'Cliente':'Interno'}</span>}
-    <div className="gpsr-person-commands"><button type="button" className={`gpsr-check ${g.arrivedAt?'done':''}`} disabled={SOMENTE_CONSULTA||busy||!!g.withdrawnAt} onClick={()=>checkin(g)}>{g.withdrawnAt?<><FiX/> Desistente</>:g.arrivedAt?<><FiRefreshCw/> Desfazer</>:<><FiCheck/> Confirmar</>}</button>{g.arrivedAt&&<small>Às {hhmm(g.arrivedAt)}</small>}{canWa(g)&&<button type="button" disabled={SOMENTE_CONSULTA} className="gpsr-wa" onClick={()=>whatsapp(g)}><FiMessageCircle/> WhatsApp</button>}{!small&&<div className="gpsr-mini-actions"><button type="button" disabled={SOMENTE_CONSULTA} title="Editar convidado" aria-label={`Editar ${g.name}`} onClick={()=>setDialog({type:'guest',source:g})}><FiEdit2/></button><button type="button" disabled={SOMENTE_CONSULTA} title="Excluir convidado" aria-label={`Excluir ${g.name}`} onClick={()=>removeGuest(g)}><FiTrash2/></button></div>}</div>
+    <div className="gpsr-person-commands"><button type="button" className={`gpsr-check ${g.arrivedAt?'done':''}`} disabled={busy||!can('eventos','checkin')} onClick={()=>checkin(g)}>{g.arrivedAt?<><FiRefreshCw/> Desfazer</>:<><FiCheck/> Confirmar</>}</button>{g.arrivedAt&&<small>Às {hhmm(g.arrivedAt)}</small>}{canWa(g)&&<button type="button" className="gpsr-wa" onClick={()=>whatsapp(g)}><FiMessageCircle/> WhatsApp</button>}{!small&&<div className="gpsr-mini-actions"><button type="button" title="Editar convidado" aria-label={`Editar ${g.name}`} disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'guest',source:g})}><FiEdit2/></button><button type="button" title="Excluir convidado" aria-label={`Excluir ${g.name}`} disabled={!can('eventos','manage')} onClick={()=>removeGuest(g)}><FiTrash2/></button></div>}</div>
   </article>;
 
-  return <div ref={rootRef} className="gpsr-root gpsr-layout-v4"><Sky/><div className="gpsr-shell">
-    <header className="gpsr-top"><div className="gpsr-brand"><i/> GRUPO GPS <span>· RECEPÇÃO</span></div><nav className="gpsr-nav" aria-label="Navegação"><button type="button" className={view==='recepcao'?'active':''} onClick={()=>setView('recepcao')}>Recepção</button><button type="button" className={view==='lista'?'active':''} onClick={()=>setView('lista')}>Lista</button><button type="button" className={view==='gerentes'?'active':''} onClick={()=>setView('gerentes')}>Gerentes</button></nav><div className="gpsr-top-actions"><button type="button" title="Atualizar" aria-label="Atualizar" onClick={()=>reload()}><FiRefreshCw/></button><button type="button" disabled={SOMENTE_CONSULTA} title="Configurações" aria-label="Configurações" onClick={()=>{setEventName(data.eventTitle);setDialog({type:'settings'});}}><FiSettings/></button></div></header>
+  return <div ref={rootRef} className="gpsr-root gpsr-layout-v4"><div className="gpsr-shell">
+    <header className="gpsr-top"><div className="gpsr-brand"><i/> GRUPO GPS <span>· RECEPÇÃO</span></div><nav className="gpsr-nav" aria-label="Navegação"><button type="button" className={view==='recepcao'?'active':''} onClick={()=>setView('recepcao')}>Recepção</button><button type="button" className={view==='lista'?'active':''} onClick={()=>setView('lista')}>Lista</button><button type="button" className={view==='gerentes'?'active':''} onClick={()=>setView('gerentes')}>Gerentes</button></nav><div className="gpsr-top-actions"><button type="button" title="Atualizar" aria-label="Atualizar" onClick={()=>reload()}><FiRefreshCw/></button><button type="button" title="Configurações" aria-label="Configurações" onClick={()=>{setEventName(data.eventTitle);if(can('eventos','manage')) setDialog({type:'settings'});}}><FiSettings/></button></div></header>
     <main className="gpsr-main">
-      <div className="gpsr-heading"><div><span className="gpsr-eyebrow">LISTA DE PRESENÇA</span><h1>{data.eventTitle||'Evento Grupo GPS'}</h1><p>Controle de entrada em tempo real · {withdrawn} desistentes</p></div><div className="gpsr-header-buttons"><button type="button" disabled={SOMENTE_CONSULTA} className="gpsr-btn ghost" onClick={()=>setDialog({type:'import'})}><FiUploadCloud/> Importar Excel</button><button type="button" disabled={SOMENTE_CONSULTA} className="gpsr-btn primary" onClick={()=>setDialog({type:'guest',source:null})}><FiPlus/> Adicionar nome</button></div></div>
+      <div className="gpsr-heading"><div><span className="gpsr-eyebrow">LISTA DE PRESENÇA</span><h1>{data.eventTitle||'Evento Grupo GPS'}</h1><p>Controle de entrada em tempo real</p></div><div className="gpsr-header-buttons"><button type="button" className="gpsr-btn ghost" disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'import'})}><FiUploadCloud/> Importar Excel</button><button type="button" className="gpsr-btn primary" disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'guest',source:null})}><FiPlus/> Adicionar nome</button></div></div>
       {error&&<div className="gpsr-alert"><FiInfo/><span><b>Falha na sincronização.</b> {error}</span><button type="button" onClick={()=>reload()}>Tentar novamente</button></div>}
       {!loaded&&<div className="gpsr-loading">Carregando convidados do servidor...</div>}
       <section className="gpsr-metrics" aria-label="Indicadores"><div><FiUsers/><span><strong>{guests.length}</strong><small>Convidados</small></span></div><div><FiUserCheck/><span><strong>{present}</strong><small>Presentes</small></span></div><div><FiClock/><span><strong>{pending}</strong><small>Pendentes</small></span></div><div className="gpsr-percent"><strong>{percent}%</strong><span>de presença</span><i><em style={{width:`${percent}%`}}/></i></div></section>
       {view==='recepcao'&&<><section className="gpsr-quick"><div className="gpsr-card-head gpsr-card-head--action"><div className="gpsr-card-title"><span className="gpsr-eyebrow">CHECK-IN EXPRESSO</span><h2>Localizar participante</h2></div><div className="gpsr-card-action"><button className="gpsr-icon-outline" type="button" onClick={enterFocus} title="Modo foco em tela cheia"><FiMaximize2/> <span>Modo foco</span></button></div></div><div className="gpsr-card-body"><div className="gpsr-search"><FiSearch/><input ref={searchRef} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, empresa ou gerente..."/></div><div className="gpsr-filter-inline"><span>FILTRAR</span>{[['todos','Todos'],['cliente','Clientes'],['interno','Internos']].map(([v,l])=><button type="button" key={v} className={group===v?'selected':''} onClick={()=>setGroup(v)}>{l}</button>)}</div><div className="gpsr-result-caption"><strong>RESULTADOS</strong><span>{filtered.length} encontrados</span></div><div className="gpsr-quick-results">{quick.map(g=>row(g,true))}{!quick.length&&<div className="gpsr-empty">Nenhum participante encontrado.</div>}</div></div><div className="gpsr-card-footer"><span>Busque e confirme em um toque.</span><button type="button" onClick={()=>setView('lista')}>Ver lista completa <FiArrowRight/></button></div></section></>}
-      {view==='lista'&&<div className="gpsr-workspace"><section className="gpsr-roster"><div className="gpsr-card-head gpsr-card-head--action"><div className="gpsr-card-title"><span className="gpsr-eyebrow">CONVIDADOS</span><h2>Lista completa <b>{filtered.length}</b></h2></div><div className="gpsr-card-action"><button className="gpsr-icon-outline" type="button" onClick={exportCSV}><FiDownload/> <span>Exportar CSV</span></button></div></div><div className="gpsr-roster-tools"><div className="gpsr-search"><FiSearch/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar convidado..."/></div><select aria-label="Ordenar" value={sort} onChange={e=>setSort(e.target.value)}><option value="pendentes">Pendentes primeiro</option><option value="az">Nome A–Z</option><option value="recent">Últimas chegadas</option></select></div><div className="gpsr-filters"><div className="gpsr-status-tabs">{[['todos','Todos'],['pendentes','Aguardando'],['presentes','Presentes'],['desistentes','Desistentes']].map(([v,l])=><button type="button" key={v} className={status===v?'selected':''} onClick={()=>setStatus(v)}>{l}</button>)}</div><div className="gpsr-group-tabs">{[['todos','Todos'],['cliente','Clientes'],['interno','Internos']].map(([v,l])=><button type="button" key={v} className={group===v?'selected':''} onClick={()=>setGroup(v)}>{l}</button>)}</div></div><div className="gpsr-table-head"><span>PARTICIPANTE</span><span>TIPO</span><span>CHECK-IN / AÇÕES</span></div><div className="gpsr-list">{filtered.map(g=>row(g))}{!filtered.length&&<div className="gpsr-empty">Não há convidados para este filtro.</div>}</div><div className="gpsr-card-footer"><span>{filtered.length} de {guests.length} convidados</span><button type="button" disabled={SOMENTE_CONSULTA} onClick={()=>setDialog({type:'guest',source:null})}>Adicionar nome <FiPlus/></button></div></section>
+      {view==='lista'&&<div className="gpsr-workspace"><section className="gpsr-roster"><div className="gpsr-card-head gpsr-card-head--action"><div className="gpsr-card-title"><span className="gpsr-eyebrow">CONVIDADOS</span><h2>Lista completa <b>{filtered.length}</b></h2></div><div className="gpsr-card-action"><button className="gpsr-icon-outline" type="button" disabled={!can('eventos','export')} onClick={exportCSV}><FiDownload/> <span>Exportar CSV</span></button></div></div><div className="gpsr-roster-tools"><div className="gpsr-search"><FiSearch/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar convidado..."/></div><select aria-label="Ordenar" value={sort} onChange={e=>setSort(e.target.value)}><option value="pendentes">Pendentes primeiro</option><option value="az">Nome A–Z</option><option value="recent">Últimas chegadas</option></select></div><div className="gpsr-filters"><div className="gpsr-status-tabs">{[['todos','Todos'],['pendentes','Aguardando'],['presentes','Presentes']].map(([v,l])=><button type="button" key={v} className={status===v?'selected':''} onClick={()=>setStatus(v)}>{l}</button>)}</div><div className="gpsr-group-tabs">{[['todos','Todos'],['cliente','Clientes'],['interno','Internos']].map(([v,l])=><button type="button" key={v} className={group===v?'selected':''} onClick={()=>setGroup(v)}>{l}</button>)}</div></div><div className="gpsr-table-head"><span>PARTICIPANTE</span><span>TIPO</span><span>CHECK-IN / AÇÕES</span></div><div className="gpsr-list">{filtered.map(g=>row(g))}{!filtered.length&&<div className="gpsr-empty">Não há convidados para este filtro.</div>}</div><div className="gpsr-card-footer"><span>{filtered.length} de {guests.length} convidados</span><button type="button" disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'guest',source:null})}>Adicionar nome <FiPlus/></button></div></section>
       <aside className="gpsr-activity"><div className="gpsr-card-head"><div><span className="gpsr-eyebrow">AO VIVO</span><h2>Últimas chegadas</h2></div><span className="gpsr-live"><i/> LIVE</span></div><div className="gpsr-activity-body">{recent.length?recent.map(g=><div className="gpsr-arrival" key={g.id}>{avatar(g)}<span><strong>{g.name}</strong><small>{g.group==='cliente'?'Cliente':'Interno'} · Presença confirmada</small></span><time>{hhmm(g.arrivedAt)}</time></div>):<div className="gpsr-empty">Nenhum check-in realizado ainda.</div>}</div></aside></div>}
-      {view==='gerentes'&&<section className="gpsr-roster gpsr-managers-panel"><div className="gpsr-card-head gpsr-card-head--action"><div className="gpsr-card-title"><span className="gpsr-eyebrow">VÍNCULOS COM CLIENTES</span><h2>Gerentes responsáveis</h2></div><div className="gpsr-card-action"><button className="gpsr-btn primary" type="button" disabled={SOMENTE_CONSULTA} onClick={()=>setDialog({type:'manager',source:null})}><FiPlus/> Novo gerente</button></div></div><div className="gpsr-manager-list">{managers.map(m=><article key={m.id} className="gpsr-manager"><span className="gpsr-manager-icon"><FiUsers/></span><div><strong>{m.name}</strong><small>{m.phone||'Sem telefone'} · {m.verified?'Telefone validado':'Pendente de validação'}</small><small>{guests.filter(g=>g.managerId===m.id).length} clientes vinculados</small></div><div className="gpsr-mini-actions"><button disabled={SOMENTE_CONSULTA} title="Editar gerente" type="button" onClick={()=>setDialog({type:'manager',source:m})}><FiEdit2/></button><button disabled={SOMENTE_CONSULTA} title="Excluir gerente" type="button" onClick={()=>removeManager(m)}><FiTrash2/></button></div></article>)}{!managers.length&&<div className="gpsr-empty">Nenhum gerente cadastrado.</div>}</div></section>}
+      {view==='gerentes'&&<section className="gpsr-roster gpsr-managers-panel"><div className="gpsr-card-head gpsr-card-head--action"><div className="gpsr-card-title"><span className="gpsr-eyebrow">VÍNCULOS COM CLIENTES</span><h2>Gerentes responsáveis</h2></div><div className="gpsr-card-action"><button className="gpsr-btn primary" type="button" disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'manager',source:null})}><FiPlus/> Novo gerente</button></div></div><div className="gpsr-manager-list">{managers.map(m=><article key={m.id} className="gpsr-manager"><span className="gpsr-manager-icon"><FiUsers/></span><div><strong>{m.name}</strong><small>{m.phone||'Sem telefone'} · {m.verified?'Telefone validado':'Pendente de validação'}</small><small>{guests.filter(g=>g.managerId===m.id).length} clientes vinculados</small></div><div className="gpsr-mini-actions"><button title="Editar gerente" type="button" disabled={!can('eventos','manage')} onClick={()=>setDialog({type:'manager',source:m})}><FiEdit2/></button><button title="Excluir gerente" type="button" disabled={!can('eventos','manage')} onClick={()=>removeManager(m)}><FiTrash2/></button></div></article>)}{!managers.length&&<div className="gpsr-empty">Nenhum gerente cadastrado.</div>}</div></section>}
       <footer className="gpsr-page-footer"><span>Grupo GPS · Lista de presença</span><span>Sincronização a cada 12 segundos · JSON no servidor</span></footer>
     </main>
     </div>
-    {dialog?.type==='guest'&&<Overlay title={dialog.source?'Editar participante':'Adicionar convidados'} eyebrow="CADASTRO" close={close}><GuestEditor key={dialog.source?.id||'new'} source={dialog.source} managers={managers} busy={busy} save={saveGuest} close={close} toggleWithdrawal={toggleWithdrawal}/></Overlay>}
+    {dialog?.type==='guest'&&<Overlay title={dialog.source?'Editar participante':'Adicionar convidados'} eyebrow="CADASTRO" close={close}><GuestEditor key={dialog.source?.id||'new'} source={dialog.source} managers={managers} busy={busy} save={saveGuest} close={close}/></Overlay>}
     {dialog?.type==='manager'&&<Overlay title={dialog.source?'Editar gerente':'Novo gerente'} eyebrow="GERENTES" close={close}><ManagerEditor key={dialog.source?.id||'new'} source={dialog.source} save={saveManager} busy={busy} close={close}/></Overlay>}
     {dialog?.type==='import'&&<Overlay title="Importar convidados" eyebrow="PLANILHA EXCEL / CSV" large close={close}><ImportSheet busy={busy} onImport={importGuests} close={close}/></Overlay>}
-    {dialog?.type==='settings'&&<Overlay title="Configurações do evento" eyebrow="PREFERÊNCIAS" close={close}><form className="gpsr-form" onSubmit={async e=>{e.preventDefault();if(await mutate('editarEvento',{eventTitle:eventName})){close();notify('Evento atualizado.');}}}><label>Nome do evento<input required maxLength={90} value={eventName} onChange={e=>setEventName(e.target.value)}/></label><div className="gpsr-modal-actions"><button type="submit" className="gpsr-btn primary" disabled={SOMENTE_CONSULTA||busy}>Salvar nome</button><button type="button" className="gpsr-btn ghost" onClick={exportCSV}>Exportar CSV</button></div></form></Overlay>}
-    {dialog?.type==='confirm'&&<Overlay title={dialog.title} eyebrow="CONFIRMAÇÃO" close={close}><p className="gpsr-confirm-copy">{dialog.message}</p><div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className={`gpsr-btn ${dialog.danger?'danger':'primary'}`} type="button" disabled={SOMENTE_CONSULTA||busy} onClick={dialog.confirm}>{busy?'Salvando...':dialog.button}</button></div></Overlay>}
-    {success&&<div className="gpsr-success-mask" role="dialog" aria-modal="true" aria-label="Check-in confirmado"><div className="gpsr-success"><button type="button" className="gpsr-square" aria-label="Fechar" onClick={()=>setSuccess(null)}><FiX/></button><span className="gpsr-success-symbol"><FiCheck/></span><span className="gpsr-eyebrow">CHECK-IN CONFIRMADO</span><h2>{success.name}</h2><p>Chegada registrada às {hhmm(success.arrivedAt)}</p><div className="gpsr-success-buttons">{canWa(success)&&<button type="button" disabled={SOMENTE_CONSULTA} className="gpsr-btn primary" onClick={()=>whatsapp(success)}><FiMessageCircle/> Abrir WhatsApp</button>}<button type="button" className="gpsr-btn ghost" onClick={()=>{setSuccess(null);if(focus){setFocusQuery('');focusRef.current?.focus();}else{setQuery('');searchRef.current?.focus();}}}>Próximo convidado <FiArrowRight/></button></div></div></div>}
-    {focus&&<div className="gpsr-focus" role="dialog" aria-modal="true" aria-label="Check-in em tela cheia"><header className="gpsr-focus-head"><span>GRUPO GPS · RECEPÇÃO</span><div className="gpsr-focus-actions"><button className="gpsr-btn ghost gpsr-fullscreen-toggle" type="button" onClick={toggleFullscreenInFocus} aria-label={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'} title={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'}>{isFullscreen?<FiMinimize2/>:<FiMaximize2/>}<span className="gpsr-focus-fullscreen-label">{isFullscreen?'Sair do F11':'Tela cheia'}</span></button><button className="gpsr-btn ghost gpsr-focus-close" type="button" onClick={closeFocus}>Fechar <FiX/></button></div></header><div className="gpsr-focus-inner">{fullscreenTip&&<p className="gpsr-fullscreen-tip" role="status"><FiInfo/>{fullscreenTip}</p>}<span className="gpsr-eyebrow">CHECK-IN EXPRESSO</span><h2>Localize um convidado.</h2><div className="gpsr-search gpsr-focus-search"><FiSearch/><input ref={focusRef} autoFocus value={focusQuery} onChange={e=>setFocusQuery(e.target.value)} placeholder="Nome, empresa ou gerente..."/></div><p>{focused.length} resultados exibidos</p><div className="gpsr-focus-results">{focused.map(g=><article key={g.id}>{avatar(g)}<div className="gpsr-person-details"><strong>{g.name}</strong><small>{g.clientGroup||g.detail||'Grupo GPS'}</small></div><button type="button" className={`gpsr-check ${g.arrivedAt?'done':''}`} onClick={()=>checkin(g)} disabled={SOMENTE_CONSULTA||busy||!!g.withdrawnAt}>{g.withdrawnAt?'Desistente':g.arrivedAt?'Desfazer':'Confirmar'}</button></article>)}{!focused.length&&<div className="gpsr-empty">Nenhum convidado encontrado.</div>}</div></div></div>}
+    {dialog?.type==='settings'&&<Overlay title="Configurações do evento" eyebrow="PREFERÊNCIAS" close={close}><form className="gpsr-form" onSubmit={async e=>{e.preventDefault();if(await mutate('editarEvento',{eventTitle:eventName})){close();notify('Evento atualizado.');}}}><label>Nome do evento<input required maxLength={90} value={eventName} onChange={e=>setEventName(e.target.value)}/></label><div className="gpsr-modal-actions"><button type="submit" className="gpsr-btn primary" disabled={busy}>Salvar nome</button><button type="button" className="gpsr-btn ghost" disabled={!can('eventos','export')} onClick={exportCSV}>Exportar CSV</button></div></form></Overlay>}
+    {dialog?.type==='confirm'&&<Overlay title={dialog.title} eyebrow="CONFIRMAÇÃO" close={close}><p className="gpsr-confirm-copy">{dialog.message}</p><div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className={`gpsr-btn ${dialog.danger?'danger':'primary'}`} type="button" disabled={busy} onClick={dialog.confirm}>{busy?'Salvando...':dialog.button}</button></div></Overlay>}
+    {success&&<div className="gpsr-success-mask" role="dialog" aria-modal="true" aria-label="Check-in confirmado"><div className="gpsr-success"><button type="button" className="gpsr-square" aria-label="Fechar" onClick={()=>setSuccess(null)}><FiX/></button><span className="gpsr-success-symbol"><FiCheck/></span><span className="gpsr-eyebrow">CHECK-IN CONFIRMADO</span><h2>{success.name}</h2><p>Chegada registrada às {hhmm(success.arrivedAt)}</p><div className="gpsr-success-buttons">{canWa(success)&&<button type="button" className="gpsr-btn primary" onClick={()=>whatsapp(success)}><FiMessageCircle/> Abrir WhatsApp</button>}<button type="button" className="gpsr-btn ghost" onClick={()=>{setSuccess(null);if(focus){setFocusQuery('');focusRef.current?.focus();}else{setQuery('');searchRef.current?.focus();}}}>Próximo convidado <FiArrowRight/></button></div></div></div>}
+    {focus&&<div className="gpsr-focus" role="dialog" aria-modal="true" aria-label="Check-in em tela cheia"><header className="gpsr-focus-head"><span>GRUPO GPS · RECEPÇÃO</span><div className="gpsr-focus-actions"><button className="gpsr-btn ghost gpsr-fullscreen-toggle" type="button" onClick={toggleFullscreenInFocus} aria-label={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'} title={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'}>{isFullscreen?<FiMinimize2/>:<FiMaximize2/>}<span className="gpsr-focus-fullscreen-label">{isFullscreen?'Sair do F11':'Tela cheia'}</span></button><button className="gpsr-btn ghost gpsr-focus-close" type="button" onClick={closeFocus}>Fechar <FiX/></button></div></header><div className="gpsr-focus-inner">{fullscreenTip&&<p className="gpsr-fullscreen-tip" role="status"><FiInfo/>{fullscreenTip}</p>}<span className="gpsr-eyebrow">CHECK-IN EXPRESSO</span><h2>Localize um convidado.</h2><div className="gpsr-search gpsr-focus-search"><FiSearch/><input ref={focusRef} autoFocus value={focusQuery} onChange={e=>setFocusQuery(e.target.value)} placeholder="Nome, empresa ou gerente..."/></div><p>{focused.length} resultados exibidos</p><div className="gpsr-focus-results">{focused.map(g=><article key={g.id}>{avatar(g)}<div className="gpsr-person-details"><strong>{g.name}</strong><small>{g.clientGroup||g.detail||'Grupo GPS'}</small></div><button type="button" className={`gpsr-check ${g.arrivedAt?'done':''}`} onClick={()=>checkin(g)} disabled={busy||!can('eventos','checkin')}>{g.arrivedAt?'Desfazer':'Confirmar'}</button></article>)}{!focused.length&&<div className="gpsr-empty">Nenhum convidado encontrado.</div>}</div></div></div>}
     {toast&&<div className="gpsr-toast" role="status"><FiCheckCircle/><span>{toast}</span><button aria-label="Fechar aviso" type="button" onClick={()=>setToast('')}><FiX/></button></div>}
   </div>;
 }

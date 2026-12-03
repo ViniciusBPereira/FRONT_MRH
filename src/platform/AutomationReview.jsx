@@ -1,0 +1,5 @@
+export default function AutomationReview({report}){
+ const titles={blocked:'Há bloqueios para corrigir',review:'Revisão necessária',checked:'Nenhum indício encontrado nas regras verificadas',legacy:'Pacote anterior à análise prévia'};
+ const levels={blocker:'Bloqueio',high:'Atenção alta',warning:'Verificar'};
+ return <section className="auto-review"><div className={`auto-review-summary ${report.status}`}><h3>{titles[report.status]||'Análise do pacote'}</h3>{report.entrypoint&&<p>{report.entrypoint} · {report.platform==='windows'?'Windows':'Linux'} · {report.files_scanned} arquivo(s) de código/configuração examinados entre {report.files_total} arquivos.</p>}<p>{report.limits}</p></div>{report.findings?.map((f,i)=><article key={i} className={`auto-finding ${f.severity}`}><span>{levels[f.severity]}</span><h4>{f.message}</h4><code>{f.file}{f.line?`:${f.line}`:''}</code><p>{f.advice}</p></article>)}{report.sha256&&<small className="auto-checksum">Pacote analisado · SHA-256: {report.sha256}</small>}</section>;
+}

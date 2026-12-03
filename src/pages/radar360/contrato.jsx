@@ -188,7 +188,7 @@ export default function Contrato({ onReload, contratoSelecionado = "" }) {
 
   const authConfig = useCallback(() => ({
     headers: {
-      Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+      Authorization: `Bearer ${sessionStorage.getItem("platform.token") || ""}`,
     },
   }), []);
 

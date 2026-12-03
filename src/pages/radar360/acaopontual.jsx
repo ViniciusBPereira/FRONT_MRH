@@ -16,7 +16,7 @@ export default function AcaoPontual({
   // ============================================================
 
   const authHeader = () => ({
-    Authorization: `Bearer ${localStorage.getItem("token")}`,
+    Authorization: `Bearer ${sessionStorage.getItem("platform.token")}`,
   });
 
   // ============================================================

@@ -37,7 +37,7 @@ const INDICATORS = [
 ];
 
 function authConfig() {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("platform.token");
   return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 }
 
