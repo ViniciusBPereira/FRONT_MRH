@@ -6,8 +6,11 @@ import {NavLink} from 'react-router-dom';
 import {ConsolidadoNC,consolidar} from './ConsolidadoNC';
 import {ModalNC,EvidenciasNC} from './EvidenciasNC';
 import './tratativasNC.css';
+import './painelNC.css';
 
 import {CobrancaWhatsApp} from './CobrancaWhatsApp';
+import {CarteirasNC} from './CarteirasNC';
+import {IndicadoresNC} from './IndicadoresNC';
 
 const base='/regulatorio';
 const data=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
@@ -34,6 +37,7 @@ function Detalhe({nc,close,reload,editar,cobrar,modo}){
  function campo(k){return {value:form[k],onChange:e=>setForm({...form,[k]:e.target.value})};}
  return <section className="nc-detail panel"><header><div><small>PF - Auditoria #{nc.numero} · {nc.contrato}</small><h2>{nc.pergunta}</h2></div><button className="button" onClick={close}>Fechar</button></header>
  <p>Auditoria em {data(nc.origem.execucao)} · Supervisor {nc.origem.supervisor||'—'} · Gerente {nc.origem.gerente||'—'}</p>
+ <p><strong>Colaborador auditado</strong> · {nc.origem.colaborador||'Sem identificação no checklist'}</p>
  <p><b>{faixa(nc)}</b> · SLA {sla(nc)} · {nc.dias>0?nc.dias+' dias após o prazo':'Prazo '+data(nc.prazo)}</p>
  {erro&&<p role="alert" className="notice error">{erro}</p>}{aviso&&<p role="status">{aviso}</p>}
  {modo==='tratar'&&<form onSubmit={e=>{e.preventDefault();agir(async()=>{await api.patch(endpoint,{...form,versao:nc.versao,responsavel:form.responsavel||null,prazo:form.prazo||null});await reload();await atualizarHistorico();setAviso('Tratativa salva.');});}}>
@@ -71,19 +75,18 @@ export default function TratativasNC(){
    const dia=String(origem.execucao??'').slice(0,10);
    return (!inicio||dia>=inicio)&&(!fim||(dia&&dia<=fim))&&normalizar(origem.colaborador).includes(normalizar(colaborador));
  }
+ const gestaoCorresponde=origem=>niveis.every(([campo])=>!gestao[campo]||(origem[campo]||'Não informado')===gestao[campo]);
  const recentes=periodo==='recentes';
  const baseAuditorias=auditorias.filter(a=>corresponde(a.origem)&&(!recentes||a.origem.mais_recente));
  const baseNC=lista.filter(n=>corresponde(n.origem)&&(!recentes||(n.presente&&n.origem.mais_recente)));
- const resumo=consolidar(baseAuditorias,baseNC);
- const escopo=resumo.map(g=>g.ultima);
- const selecionados=resumo.filter(g=>niveis.every(([k])=>!gestao[k]||(g.ultima.origem[k]||'Não informado')===gestao[k]));
- const todosItens=selecionados.flatMap(g=>g.auditorias.flatMap(a=>a.itens));
- const ativas=todosItens.filter(n=>n.presente&&n.estado!=='Tratada');
+ const escopo=consolidar(baseAuditorias,baseNC).flatMap(g=>g.auditorias);
+ const selecionados=consolidar(baseAuditorias.filter(a=>gestaoCorresponde(a.origem)),baseNC.filter(n=>gestaoCorresponde(n.origem)));
  const termo=q.trim().toLowerCase();
  const grupos=selecionados.filter(g=>{
   if(f==='Conforme'&&g.abertas||f==='NC abertas'&&!g.abertas)return false;
   return !termo||g.auditorias.some(a=>[a.contrato,a.numero,...a.itens.flatMap(n=>[n.pergunta,n.responsavel_nome])].join(' ').toLowerCase().includes(termo));
  });
+ const pendentes=grupos.flatMap(g=>g.auditorias.flatMap(a=>a.itens)).filter(n=>n.presente&&n.estado!=='Tratada');
  const paginas=Math.max(1,Math.ceil(grupos.length/10));
  const pg=Math.min(page,paginas);
  return <div className="nc-page"><div className="page-heading"><div><h1>Regulatório</h1><p>{ultima?'GPSVISTA atualizado em '+new Date(ultima).toLocaleString('pt-BR'):'Aguardando a primeira sincronização do GPSVISTA.'}</p></div>{editar&&<button className="button primary" disabled={busy} onClick={async()=>{setBusy(true);setErro('');setResumoSync('');try{const {data}=await api.post(base+'/sincronizar',{}, {timeout:240000});await load();if(data.tratadas!=null)setResumoSync(`NCs baixadas nesta sincronização: ${data.tratadas}. Tarefas finalizadas sem vínculo inequívoco: ${data.semVinculo}.`);}catch(e){setErro(messageOf(e));}finally{setBusy(false);}}}><FiRefreshCw/>{busy?'Sincronizando…':'Sincronizar GPSVISTA'}</button>}</div>
@@ -91,7 +94,6 @@ export default function TratativasNC(){
  {erro&&<p role="alert" className="notice error">{erro}</p>}
  {resumoSync&&<p role="status">{resumoSync}</p>}
  {nc&&<ModalNC onClose={()=>setId(null)}><Detalhe key={nc.id} nc={nc} modo={modo} close={()=>setId(null)} reload={load} editar={editar} cobrar={cobrar}/></ModalNC>}
- <div className="nc-stats">{[['CRs com NC aberta',selecionados.filter(g=>g.abertas).length],['CRs conformes',selecionados.filter(g=>!g.abertas).length],['Em aberto',ativas.length],['Prazo vencido',ativas.filter(n=>n.dias>0).length],['Sem responsável',ativas.filter(n=>!n.responsavel).length],['Tratadas',todosItens.filter(n=>n.presente&&n.estado==='Tratada').length]].map(([k,v])=><div key={k}><span>{k}</span><strong>{v}</strong></div>)}</div>
  <section className="panel nc-list"><div className="nc-title"><h2>Acompanhamento por CR</h2><label>Auditorias<select value={periodo} onChange={e=>{setPeriodo(e.target.value);setPage(1);setGestao({});}}><option value="recentes">Última finalizada por CR</option><option value="todas">Todo o histórico</option></select></label></div>
  {ultima&&!auditorias.length&&<p role="status">Sincronize o GPSVISTA para incluir as auditorias conformes.</p>}
  <div className="nc-hierarchy">
@@ -104,6 +106,10 @@ export default function TratativasNC(){
  const anteriores=niveis.slice(0,i);
  const opcoes=[...new Set(escopo.filter(n=>anteriores.every(([a])=>!gestao[a]||(n.origem[a]||'Não informado')===gestao[a])).map(n=>n.origem[k]||'Não informado'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
  return <label key={k}>{titulo}<select value={gestao[k]||''} onChange={e=>alterarNivel(i,e.target.value)}><option value="">Todos</option>{opcoes.map(x=><option key={x}>{x}</option>)}</select></label>;})}</div><header><label><FiSearch/> Buscar<input placeholder="CR, auditoria, pergunta ou responsável" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label><label>Exibir<select value={f} onChange={e=>{setF(e.target.value);setPage(1);}}>{['Todas','NC abertas','Conforme'].map(x=><option key={x}>{x}</option>)}</select></label></header>
+ </section>
+ <IndicadoresNC grupos={grupos}/>
+ {cobrar&&<CarteirasNC auditorias={grupos.flatMap(g=>g.auditorias)} pendentes={pendentes} editar={editar}/>}
+ <section className="panel nc-list"><h2>Contratos e auditorias</h2>
  <ConsolidadoNC grupos={grupos.slice((pg-1)*10,pg*10)} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/>
  {!grupos.length&&<p>Nenhum CR para os filtros selecionados.</p>}<footer><span>{grupos.length} CRs · Página {pg} de {paginas}</span><button className="button" disabled={pg<=1} onClick={()=>setPage(pg-1)}>Anterior</button><button className="button" disabled={pg>=paginas} onClick={()=>setPage(pg+1)}>Próxima</button></footer></section>
  </div>;
