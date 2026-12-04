@@ -21,9 +21,9 @@ function Checklist({auditoria}){
 
 function Auditoria({auditoria:n,itens,abrir,faixa,cobrar,editar}){
  const [check,setCheck]=useState(itens.length===0);
- return <section className="nc-audit"><header><strong>PF - Auditoria #{n.numero}</strong><span>{n.origem.execucao?new Date(n.origem.execucao).toLocaleDateString('pt-BR'):'Data indisponível'}</span><button className="button" onClick={()=>setCheck(!check)} aria-expanded={check}><FiCamera/>Checklist e fotos</button></header>
+ return <section className="nc-audit"><header><strong>PF - Auditoria #{n.numero}</strong><span>{n.origem.colaborador||'Colaborador não informado'}</span><span>{n.origem.execucao?String(n.origem.execucao).slice(0,10).split('-').reverse().join('/'):'Data indisponível'}</span><button className="button" onClick={()=>setCheck(!check)} aria-expanded={check}><FiCamera/>Checklist e fotos</button></header>
  {check&&<Checklist auditoria={n.auditoria}/>}
- {itens.length>0&&<div className="nc-scroll"><table><thead><tr><th>Pergunta</th><th>Resposta</th><th>Tratativa</th><th>Ações</th></tr></thead><tbody>{itens.map(item=><tr key={item.id}><td>{item.pergunta}</td><td><b className="nc-negative">{item.origem.resposta||'Não'}</b></td><td>{item.estado} · {faixa(item)}<small>{item.responsavel_nome||'Sem responsável'}</small></td><td><div className="nc-row-actions"><button className="button" onClick={()=>abrir(item.id,'tratar')}>{editar?'Tratar / anexar':'Consultar'}</button>{cobrar&&item.presente&&item.estado!=='Tratada'&&<button className="button" onClick={()=>abrir(item.id,'email')}>Cobrar por e-mail</button>}</div></td></tr>)}</tbody></table></div>}</section>;
+ {itens.length>0&&<div className="nc-scroll"><table><thead><tr><th>Pergunta</th><th>Resposta</th><th>Tratativa</th><th>Ações</th></tr></thead><tbody>{itens.map(item=><tr key={item.id}><td>{item.pergunta}</td><td><b className="nc-negative">{item.origem.resposta||'Não'}</b></td><td>{item.estado} · {faixa(item)}<small>{item.responsavel_nome||'Sem responsável'}</small></td><td><div className="nc-row-actions"><button className="button" onClick={()=>abrir(item.id,'tratar')}>{editar?'Tratar / anexar':'Consultar'}</button>{cobrar&&item.presente&&item.estado!=='Tratada'&&<><button className="button" onClick={()=>abrir(item.id,'email')}>Cobrar por e-mail</button><button className="button" onClick={()=>abrir(item.id,'whatsapp')}>Cobrar por WhatsApp</button></>}</div></td></tr>)}</tbody></table></div>}</section>;
 }
 
 export function consolidar(auditorias,ncs){
@@ -48,13 +48,13 @@ export function consolidar(auditorias,ncs){
 
 export function ConsolidadoNC({grupos,abrir,faixa,cobrar,editar}){
  const [aberto,setAberto]=useState(null);
- return <div className="nc-scroll"><table className="nc-resumo"><thead><tr>{['CR','Gerente regional','Gerente','Supervisor','Status','Data da auditoria'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{grupos.map(g=>{
+ return <div className="nc-scroll"><table className="nc-resumo"><thead><tr>{['CR','Gerente regional','Gerente','Supervisor','Status','Data da auditoria','Colaborador auditado'].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{grupos.map(g=>{
   const n=g.ultima,o=n.origem,expandido=aberto===g.chave;
   return <Fragment key={g.chave}><tr className="nc-cr-resumo" onClick={()=>setAberto(expandido?null:g.chave)}>
    <td><button type="button" className="nc-cr-toggle" aria-expanded={expandido}><span aria-hidden="true">{expandido?'▾':'▸'}</span> {n.contrato||'CR sem descrição'}</button></td>
    <td>{o.regional||'—'}</td><td>{o.gerente||'—'}</td><td>{o.supervisor||'—'}</td>
    <td><span className={g.abertas?'nc-status-pendente':'nc-status-conforme'}>{g.abertas?'NC abertas ('+g.abertas+')':'Conforme'}</span></td>
-   <td>{o.execucao?String(o.execucao).slice(0,10).split('-').reverse().join('/'):'—'}</td></tr>
-   {expandido&&<tr><td colSpan={6}><p>Diretor: {o.diretor||'Não informado'}</p>{g.auditorias.map(a=><div key={a.auditoria}>{!a.itens.length&&<p>Auditoria sem NC.</p>}<Auditoria auditoria={a} itens={a.itens} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/></div>)}</td></tr>}</Fragment>;
+   <td>{o.execucao?String(o.execucao).slice(0,10).split('-').reverse().join('/'):'—'}</td><td>{o.colaborador||'—'}</td></tr>
+   {expandido&&<tr><td colSpan={7}><p>Diretor: {o.diretor||'Não informado'}</p>{g.auditorias.map(a=><div key={a.auditoria}>{!a.itens.length&&<p>Auditoria sem NC.</p>}<Auditoria auditoria={a} itens={a.itens} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/></div>)}</td></tr>}</Fragment>;
  })}</tbody></table></div>;
 }
