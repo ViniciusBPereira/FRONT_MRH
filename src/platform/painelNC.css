@@ -14,3 +14,18 @@
 .nc-lote { margin-top:15px; border-top:1px solid #dce4ef; padding-top:12px; }
 .nc-lote ul { display:flex; flex-wrap:wrap; gap:8px 20px; padding-left:20px; }
 @media (max-width:720px) { .nc-painel-graficos { grid-template-columns:1fr; } }
+.nc-carteira-topo { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.nc-carteira-topo h2 { margin-bottom:5px; }
+.nc-carteira-topo p,.nc-envio-card p { margin:0 0 10px; color:#435a70; }
+.nc-carteira-grid { display:grid; grid-template-columns:minmax(0,3fr) minmax(245px,2fr); gap:20px; }
+.nc-carteira-grid h3 { margin:0 0 12px; font-size:1rem; }
+.nc-carteira-grid small { color:#526a7e; }
+.nc-contato-form { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; align-items:end; }
+.nc-carteiras .nc-upload-excel { position:relative; display:inline-flex; overflow:hidden; cursor:pointer; }
+.nc-upload-excel input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.nc-upload-excel:focus-within { outline:2px solid #166677; outline-offset:2px; }
+.nc-contato-lista { margin:12px 0; padding:0; list-style:none; }
+.nc-contato-lista li { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 0; border-bottom:1px solid #dce4ef; }
+.nc-contato-lista small { display:block; }
+.nc-envio-card { background:#eef6f7; border:1px solid #d6e5e7; border-radius:10px; padding:15px; }
+@media (max-width:760px) { .nc-carteira-grid,.nc-contato-form { grid-template-columns:1fr; } }
