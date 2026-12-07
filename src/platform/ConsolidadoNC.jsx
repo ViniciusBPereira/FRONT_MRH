@@ -2,7 +2,7 @@ import {Fragment,useEffect,useState} from 'react';
 import {FiCamera} from 'react-icons/fi';
 import {api,messageOf} from '../services/api';
 
-function Checklist({auditoria}){
+export function Checklist({auditoria}){
  const [rows,setRows]=useState(null),[erro,setErro]=useState(''),[tentativa,setTentativa]=useState(0);
  useEffect(()=>{
    let atual=true;

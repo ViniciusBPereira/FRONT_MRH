@@ -2,8 +2,8 @@ import {useEffect,useState} from 'react';
 import {FiRefreshCw,FiMail,FiSearch} from 'react-icons/fi';
 import {api,messageOf} from '../services/api';
 import {useAuth} from './Auth';
-import {NavLink} from 'react-router-dom';
-import {ConsolidadoNC,consolidar} from './ConsolidadoNC';
+import {Checklist,ConsolidadoNC,consolidar} from './ConsolidadoNC';
+import {AcompanhamentoNC,registrosDoAcompanhamento} from './AcompanhamentoNC';
 import {ModalNC,EvidenciasNC} from './EvidenciasNC';
 import './tratativasNC.css';
 import './painelNC.css';
@@ -55,83 +55,124 @@ function Detalhe({nc,close,reload,editar,cobrar,modo}){
  {legado&&(!legado.length?<p>Nenhuma tarefa filha encontrada.</p>:legado.map(t=><details key={t.numero}><summary>#{t.numero} · {t.nome} · {t.status}</summary><p>Prazo {data(t.prazo)} · Término {data(t.terminoreal)} · SLA {t.sla} · {faixa({presente:true,estado:(t.realizada??t.status==='FINALIZADA')?'Tratada':'Aberta',dias:t.dias})}</p>{t.checklist.map((r,i)=><p key={i}><b>{r.pergunta}</b> · {r.fotos?.length?r.fotos.map((url,j)=><a key={url} href={url} target="_blank" rel="noopener noreferrer"> Abrir foto {j+1} </a>):r.resposta}</p>)}</details>))}
  </section>;
 }
+const visoes=[
+ ['pendentes','Pendentes'],['tratadas','Tratadas'],['gps','Histórico GPSVISTA'],
+ ['vigilantes','Vigilantes'],['cr','Por CR'],['carteiras','Cobrança por carteira']
+];
+const niveis=[['diretor','Diretor'],['regional','Gerente regional'],['gerente','Gerente'],['supervisor','Supervisor']];
+const normalizar=valor=>String(valor??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+
 export default function TratativasNC(){
- const {can}=useAuth();const editar=can('regulatorio','tratar'),cobrar=can('regulatorio','cobrar');
- const [auditorias,setAuditorias]=useState([]),[lista,setLista]=useState([]),[ultima,setUltima]=useState(null),[q,setQ]=useState(''),[f,setF]=useState('Todas'),[id,setId]=useState(null),[busy,setBusy]=useState(false),[erro,setErro]=useState(''),[page,setPage]=useState(1);
- const [resumoSync,setResumoSync]=useState('');
- const [somenteGps,setSomenteGps]=useState(false);
- const [periodo,setPeriodo]=useState('recentes'),[gestao,setGestao]=useState({}),[modo,setModo]=useState('tratar');
- const niveis=[['diretor','Diretor'],['regional','Gerente regional'],['gerente','Gerente'],['supervisor','Supervisor']];
- function abrir(id,acao){setModo(acao);setId(id);}
- function alterarNivel(index,valor){setGestao({...Object.fromEntries(niveis.slice(0,index).map(([k])=>[k,gestao[k]])),[niveis[index][0]]:valor});setPage(1);}
- async function load(){const {data}=await api.get(base);setAuditorias(data.auditorias||[]);setLista(data.itens);setUltima(data.ultima);}
+ const {can}=useAuth();
+ const editar=can('regulatorio','tratar'),cobrar=can('regulatorio','cobrar');
+ const [auditorias,setAuditorias]=useState([]),[lista,setLista]=useState([]),[ultima,setUltima]=useState(null);
+ const [visao,setVisao]=useState('pendentes'),[page,setPage]=useState(1);
+ const [q,setQ]=useState(''),[inicio,setInicio]=useState(''),[fim,setFim]=useState(''),[gestao,setGestao]=useState({});
+ const [id,setId]=useState(null),[modo,setModo]=useState('tratar'),[auditoriaAberta,setAuditoriaAberta]=useState(null);
+ const [busy,setBusy]=useState(false),[erro,setErro]=useState(''),[resumoSync,setResumoSync]=useState('');
+ const tamanho=15;
+
+ function abrir(idNc,acao){setModo(acao);setId(idNc);}
+ function filtrar(setter,valor){setter(valor);setPage(1);}
+ function alterarNivel(index,valor){
+   filtrar(setGestao,{...Object.fromEntries(niveis.slice(0,index).map(([campo])=>[campo,gestao[campo]])),[niveis[index][0]]:valor});
+ }
+ async function load(){
+   const {data}=await api.get(base);
+   setAuditorias(data.auditorias||[]);setLista(data.itens);setUltima(data.ultima);
+ }
+ async function sincronizar(){
+   setBusy(true);setErro('');setResumoSync('');
+   try{
+     const {data}=await api.post(base+'/sincronizar',{}, {timeout:240000});
+     await load();
+     setResumoSync(`${data.realizadas??data.tratadas??0} NCs vinculadas a tarefas realizadas. ${data.tratadas??0} baixas novas no painel.`);
+   }catch(error){setErro(messageOf(error));}finally{setBusy(false);}
+ }
  useEffect(()=>{load().catch(e=>setErro(messageOf(e)));},[]);
  const nc=lista.find(n=>n.id===id);
- const [inicio,setInicio]=useState(''),[fim,setFim]=useState(''),[colaborador,setColaborador]=useState('');
- function alterarFiltro(setter,valor){
-   setter(valor);setPage(1);
-   if(valor)setPeriodo('todas');
- }
- const normalizar=valor=>String(valor??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- function corresponde(origem){
-   const dia=String(origem.execucao??'').slice(0,10);
-   return (!inicio||dia>=inicio)&&(!fim||(dia&&dia<=fim))&&normalizar(origem.colaborador).includes(normalizar(colaborador));
- }
- const gestaoCorresponde=origem=>niveis.every(([campo])=>!gestao[campo]||(origem[campo]||'Não informado')===gestao[campo]);
- const recentes=periodo==='recentes';
- const baseNC=lista.filter(n=>corresponde(n.origem)&&(!recentes||(n.presente&&n.origem.mais_recente))&&
-   (!somenteGps||n.presente&&n.origem.realizada_gps));
- const auditoriasComBaixa=somenteGps?new Set(baseNC.map(n=>n.auditoria)):null;
- const baseAuditorias=auditorias.filter(a=>corresponde(a.origem)&&(!recentes||a.origem.mais_recente)&&
-   (!auditoriasComBaixa||auditoriasComBaixa.has(a.auditoria)));
- const escopo=consolidar(baseAuditorias,baseNC).flatMap(g=>g.auditorias);
- const selecionados=consolidar(baseAuditorias.filter(a=>gestaoCorresponde(a.origem)),baseNC.filter(n=>gestaoCorresponde(n.origem)));
- if(somenteGps){
-   const pendenciasPorAuditoria=new Map();
-   for(const item of lista){
-     if(item.presente&&item.estado!=='Tratada')pendenciasPorAuditoria.set(item.auditoria,(pendenciasPorAuditoria.get(item.auditoria)||0)+1);
-   }
-   for(const grupo of selecionados){
-     for(const auditoria of grupo.auditorias)auditoria.pendenciasTotal=pendenciasPorAuditoria.get(auditoria.auditoria)||0;
-     grupo.abertas=grupo.ultima.pendenciasTotal;
-   }
- }
- const termo=q.trim().toLowerCase();
- const grupos=selecionados.filter(g=>{
-  if(f==='Conforme'&&g.abertas||f==='NC abertas'&&!g.abertas)return false;
-  return !termo||g.auditorias.some(a=>[a.contrato,a.numero,...a.itens.flatMap(n=>[
-    n.pergunta,n.responsavel_nome,...(n.origem.realizada_gps?.tarefas||[])
-  ])].join(' ').toLowerCase().includes(termo));
+ const termo=normalizar(q);
+ const todas=consolidar(auditorias,lista).flatMap(g=>g.auditorias);
+ const noPeriodo=todas.filter(a=>{
+   const dia=String(a.origem.execucao??'').slice(0,10);
+   return (!inicio||dia>=inicio)&&(!fim||(dia&&dia<=fim));
  });
- const pendentes=grupos.flatMap(g=>g.auditorias.flatMap(a=>a.itens)).filter(n=>n.presente&&n.estado!=='Tratada');
- const paginas=Math.max(1,Math.ceil(grupos.length/10));
- const pg=Math.min(page,paginas);
- return <div className="nc-page"><div className="page-heading"><div><h1>Regulatório</h1><p>{ultima?'GPSVISTA atualizado em '+new Date(ultima).toLocaleString('pt-BR'):'Aguardando a primeira sincronização do GPSVISTA.'}</p></div>{editar&&<button className="button primary" disabled={busy} onClick={async()=>{setBusy(true);setErro('');setResumoSync('');try{const {data}=await api.post(base+'/sincronizar',{}, {timeout:240000});await load();if(data.tratadas!=null)setResumoSync(`NCs com realização identificada: ${data.realizadas??data.tratadas}. Baixas novas: ${data.tratadas}. Tarefas concluídas sem vínculo seguro: ${data.semVinculo}.`);}catch(e){setErro(messageOf(e));}finally{setBusy(false);}}}><FiRefreshCw/>{busy?'Sincronizando…':'Sincronizar GPSVISTA'}</button>}</div>
- <nav aria-label="Seções do Regulatório" className="nc-nav"><NavLink to="/regulatorio/tratativa-nc">Tratativa NC</NavLink></nav>
- {erro&&<p role="alert" className="notice error">{erro}</p>}
- {resumoSync&&<p role="status">{resumoSync}</p>}
- {nc&&<ModalNC onClose={()=>setId(null)}><Detalhe key={nc.id} nc={nc} modo={modo} close={()=>setId(null)} reload={load} editar={editar} cobrar={cobrar}/></ModalNC>}
- <section className="panel nc-list"><div className="nc-title"><h2>Acompanhamento por CR</h2><label>Auditorias<select value={periodo} onChange={e=>{setPeriodo(e.target.value);setPage(1);setGestao({});}}><option value="recentes">Última finalizada por CR</option><option value="todas">Todo o histórico</option></select></label></div>
- {ultima&&!auditorias.length&&<p role="status">Sincronize o GPSVISTA para incluir as auditorias conformes.</p>}
- <div className="nc-hierarchy">
-   <label>Auditoria de<input type="date" value={inicio} max={fim||undefined} onChange={e=>alterarFiltro(setInicio,e.target.value)}/></label>
-   <label>Auditoria até<input type="date" value={fim} min={inicio||undefined} onChange={e=>alterarFiltro(setFim,e.target.value)}/></label>
-   <label>Colaborador auditado<input value={colaborador} placeholder="Nome ou matrícula" onChange={e=>alterarFiltro(setColaborador,e.target.value)}/></label>
-   <label>Origem da conclusão<select value={somenteGps?'gps':'todas'} onChange={e=>{
-     const gps=e.target.value==='gps';setSomenteGps(gps);setF('Todas');setPage(1);
-     if(gps)setPeriodo('todas');
-   }}><option value="todas">Todas</option><option value="gps">Realizadas no GPSVISTA</option></select></label>
- </div>
- {inicio&&fim&&inicio>fim&&<p role="alert">A data final deve ser igual ou posterior à inicial.</p>}
- <div className="nc-hierarchy">{niveis.map(([k,titulo],i)=>{
- const anteriores=niveis.slice(0,i);
- const opcoes=[...new Set(escopo.filter(n=>anteriores.every(([a])=>!gestao[a]||(n.origem[a]||'Não informado')===gestao[a])).map(n=>n.origem[k]||'Não informado'))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
- return <label key={k}>{titulo}<select value={gestao[k]||''} onChange={e=>alterarNivel(i,e.target.value)}><option value="">Todos</option>{opcoes.map(x=><option key={x}>{x}</option>)}</select></label>;})}</div><header><label><FiSearch/> Buscar<input placeholder="CR, auditoria, pergunta ou responsável" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label><label>Exibir<select value={f} onChange={e=>{setF(e.target.value);setPage(1);}}>{['Todas','NC abertas','Conforme'].map(x=><option key={x}>{x}</option>)}</select></label></header>
- </section>
- <IndicadoresNC grupos={grupos}/>
- {cobrar&&<CarteirasNC auditorias={grupos.flatMap(g=>g.auditorias)} pendentes={pendentes} editar={editar}/>}
- <section className="panel nc-list"><h2>Contratos e auditorias</h2>
- <ConsolidadoNC grupos={grupos.slice((pg-1)*10,pg*10)} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/>
- {!grupos.length&&<p>Nenhum CR para os filtros selecionados.</p>}<footer><span>{grupos.length} CRs · Página {pg} de {paginas}</span><button className="button" disabled={pg<=1} onClick={()=>setPage(pg-1)}>Anterior</button><button className="button" disabled={pg>=paginas} onClick={()=>setPage(pg+1)}>Próxima</button></footer></section>
+ const noEscopo=noPeriodo.filter(a=>niveis.every(([campo])=>!gestao[campo]||(a.origem[campo]||'Não informado')===gestao[campo]));
+ const comBusca=noEscopo.filter(a=>!termo||normalizar([
+   a.origem.colaborador,a.contrato,a.numero,
+   ...a.itens.flatMap(item=>[item.pergunta,item.responsavel_nome]),
+   ...(a.origem.tarefas_nc||[]).flatMap(tarefa=>[tarefa.numero,tarefa.nome])
+ ].join(' ')).includes(termo));
+ const grupos=consolidar(comBusca,comBusca.flatMap(a=>a.itens));
+ const pendentes=registrosDoAcompanhamento('pendentes',grupos);
+ const tratadas=registrosDoAcompanhamento('tratadas',grupos);
+ const historicoGps=registrosDoAcompanhamento('gps',grupos);
+ const registros=visao==='cr'?grupos:visao==='vigilantes'?registrosDoAcompanhamento(visao,grupos):
+   ({pendentes,tratadas,gps:historicoGps}[visao]??[]);
+ const paginas=Math.max(1,Math.ceil(registros.length/tamanho));
+ const pagina=Math.min(page,paginas);
+ const fatia=registros.slice((pagina-1)*tamanho,pagina*tamanho);
+
+ return <div className="nc-page">
+   <header className="page-heading nc-acompanhamento-topo">
+     <div><h1>Tratativa NC</h1><p>{ultima?'GPSVISTA atualizado em '+new Date(ultima).toLocaleString('pt-BR'):'Aguardando a primeira sincronização do GPSVISTA.'}</p></div>
+     {editar&&<button className="button primary" disabled={busy} onClick={sincronizar}><FiRefreshCw/> {busy?'Sincronizando…':'Sincronizar GPSVISTA'}</button>}
+   </header>
+   {erro&&<p role="alert" className="notice error">{erro}</p>}
+   {resumoSync&&<p role="status" className="notice success">{resumoSync}</p>}
+   <div className="nc-stats nc-resumo-operacional">{[
+     ['Pendentes',pendentes.length,'pendentes'],['Tratadas no painel',tratadas.length,'tratadas'],
+     ['Tarefas realizadas na GPS',historicoGps.length,'gps'],['Auditorias no recorte',comBusca.length,'vigilantes'],
+   ].map(([rotulo,total,destino])=><button key={destino} type="button" onClick={()=>filtrar(setVisao,destino)}>
+       <span>{rotulo}</span><strong>{total.toLocaleString('pt-BR')}</strong>
+   </button>)}</div>
+   <nav className="nc-acompanhamento-nav" aria-label="Visões da Tratativa NC">
+     {visoes.filter(([destino])=>destino!=='carteiras'||cobrar).map(([destino,rotulo])=>
+       <button className="button" key={destino} aria-pressed={visao===destino} onClick={()=>filtrar(setVisao,destino)}>{rotulo}</button>)}
+   </nav>
+   <section className="panel nc-list nc-filtros-acompanhamento" aria-label="Filtros do acompanhamento">
+     <div className="nc-hierarchy">
+       <label><span><FiSearch/> Buscar</span><input value={q} placeholder="Vigilante, CR, auditoria ou tarefa" onChange={e=>filtrar(setQ,e.target.value)}/></label>
+       <label>Auditoria de<input type="date" value={inicio} max={fim||undefined} onChange={e=>filtrar(setInicio,e.target.value)}/></label>
+       <label>Auditoria até<input type="date" value={fim} min={inicio||undefined} onChange={e=>filtrar(setFim,e.target.value)}/></label>
+     </div>
+     {inicio&&fim&&inicio>fim&&<p role="alert">A data final deve ser igual ou posterior à inicial.</p>}
+     <details open={Object.values(gestao).some(Boolean)||undefined}>
+       <summary>Diretoria e supervisão</summary>
+       <div className="nc-hierarchy">{niveis.map(([campo,titulo],index)=>{
+         const anteriores=niveis.slice(0,index);
+         const opcoes=[...new Set(noPeriodo.filter(a=>anteriores.every(([anterior])=>!gestao[anterior]||
+           (a.origem[anterior]||'Não informado')===gestao[anterior])).map(a=>a.origem[campo]||'Não informado'))]
+           .sort((a,b)=>a.localeCompare(b,'pt-BR'));
+         return <label key={campo}>{titulo}<select value={gestao[campo]||''} onChange={e=>alterarNivel(index,e.target.value)}>
+           <option value="">Todos</option>{opcoes.map(opcao=><option key={opcao}>{opcao}</option>)}
+         </select></label>;
+       })}</div>
+     </details>
+   </section>
+   {nc&&<ModalNC onClose={()=>setId(null)}><Detalhe key={nc.id} nc={nc} modo={modo} close={()=>setId(null)} reload={load} editar={editar} cobrar={cobrar}/></ModalNC>}
+   {auditoriaAberta&&<ModalNC onClose={()=>setAuditoriaAberta(null)}><section className="nc-detail">
+     <header><div><small>{auditoriaAberta.contrato}</small><h2>Auditoria PF #{auditoriaAberta.numero}</h2></div>
+       <button className="button" onClick={()=>setAuditoriaAberta(null)}>Fechar</button></header>
+     <p><strong>Vigilante auditado</strong> · {auditoriaAberta.origem.colaborador||'Não identificado'} · {data(auditoriaAberta.origem.execucao)}</p>
+     <h3>Tarefas de NC vinculadas</h3>
+     {(auditoriaAberta.origem.tarefas_nc||[]).length?<ul>{auditoriaAberta.origem.tarefas_nc.map(tarefa=>
+       <li key={tarefa.numero}>#{tarefa.numero} · {tarefa.nome||'NC'} · {tarefa.status} · {data(tarefa.termino)}</li>)}</ul>:
+       <p>Nenhuma tarefa filha no histórico sincronizado.</p>}
+     <h3>Checklist e evidências</h3><Checklist auditoria={auditoriaAberta.auditoria}/>
+   </section></ModalNC>}
+   {visao==='carteiras'&&cobrar?<CarteirasNC auditorias={comBusca} pendentes={pendentes.map(r=>r.nc)} editar={editar}/>:<>
+     {visao==='cr'&&<IndicadoresNC grupos={grupos}/>}
+     <section className="panel nc-list">
+       <div className="nc-title"><h2>{visoes.find(([chave])=>chave===visao)?.[1]}</h2><span>{registros.length} registro(s)</span></div>
+       {visao==='gps'&&<p>Tarefas realizadas na GPSVISTA vinculadas pelo número da auditoria pai.</p>}
+       {visao==='vigilantes'&&<p>O resultado corresponde ao checklist de cada auditoria.</p>}
+       {visao==='cr'?<ConsolidadoNC grupos={fatia} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/>:
+         <AcompanhamentoNC visao={visao} registros={fatia} abrir={abrir} abrirAuditoria={setAuditoriaAberta} cobrar={cobrar} editar={editar}/>}
+       {paginas>1&&<footer><span>Página {pagina} de {paginas}</span>
+         <button className="button" disabled={pagina<=1} onClick={()=>setPage(pagina-1)}>Anterior</button>
+         <button className="button" disabled={pagina>=paginas} onClick={()=>setPage(pagina+1)}>Próxima</button></footer>}
+     </section>
+   </>}
  </div>;
 }

@@ -29,3 +29,13 @@
 .nc-contato-lista small { display:block; }
 .nc-envio-card { background:#eef6f7; border:1px solid #d6e5e7; border-radius:10px; padding:15px; }
 @media (max-width:760px) { .nc-carteira-grid,.nc-contato-form { grid-template-columns:1fr; } }
+.nc-resumo-operacional > button { background:white; color:inherit; border:1px solid #dce4ef; border-radius:10px; padding:16px; text-align:left; cursor:pointer; }
+.nc-resumo-operacional > button:hover { background:#eef6f7; border-color:#166677; }
+.nc-acompanhamento-nav { display:flex; flex-wrap:wrap; gap:8px; }
+.nc-acompanhamento-nav [aria-pressed=true] { color:white; background:#166677; border-color:#166677; }
+.nc-filtros-acompanhamento .nc-hierarchy:first-child { margin-top:0; }
+.nc-filtros-acompanhamento summary { color:#145465; cursor:pointer; font-weight:650; }
+.nc-acompanhamento small { display:block; margin-top:4px; color:#526a7e; }
+.nc-acompanhamento small.nc-late { color:#993b09; }
+.nc-acompanhamento td:first-child { min-width:145px; }
+.nc-acompanhamento .nc-row-actions { flex-wrap:wrap; }
