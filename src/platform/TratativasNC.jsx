@@ -3,7 +3,7 @@ import {FiRefreshCw,FiMail,FiSearch} from 'react-icons/fi';
 import {api,messageOf} from '../services/api';
 import {useAuth} from './Auth';
 import {Checklist,ConsolidadoNC,consolidar} from './ConsolidadoNC';
-import {AcompanhamentoNC,registrosDoAcompanhamento} from './AcompanhamentoNC';
+import {AcompanhamentoPorCR,agruparRegistrosPorCr,registrosDoAcompanhamento} from './AcompanhamentoNC';
 import {ModalNC,EvidenciasNC} from './EvidenciasNC';
 import './tratativasNC.css';
 import './painelNC.css';
@@ -109,9 +109,10 @@ export default function TratativasNC(){
  const historicoGps=registrosDoAcompanhamento('gps',grupos);
  const registros=visao==='cr'?grupos:visao==='vigilantes'?registrosDoAcompanhamento(visao,grupos):
    ({pendentes,tratadas,gps:historicoGps}[visao]??[]);
- const paginas=Math.max(1,Math.ceil(registros.length/tamanho));
+ const porCr=visao==='cr'?grupos:agruparRegistrosPorCr(registros);
+ const paginas=Math.max(1,Math.ceil(porCr.length/tamanho));
  const pagina=Math.min(page,paginas);
- const fatia=registros.slice((pagina-1)*tamanho,pagina*tamanho);
+ const fatia=porCr.slice((pagina-1)*tamanho,pagina*tamanho);
 
  return <div className="nc-page">
    <header className="page-heading nc-acompanhamento-topo">
@@ -164,11 +165,11 @@ export default function TratativasNC(){
    {visao==='carteiras'&&cobrar?<CarteirasNC auditorias={comBusca} pendentes={pendentes.map(r=>r.nc)} editar={editar}/>:<>
      {visao==='cr'&&<IndicadoresNC grupos={grupos}/>}
      <section className="panel nc-list">
-       <div className="nc-title"><h2>{visoes.find(([chave])=>chave===visao)?.[1]}</h2><span>{registros.length} registro(s)</span></div>
+       <div className="nc-title"><h2>{visoes.find(([chave])=>chave===visao)?.[1]}</h2><span>{porCr.length} CR(s){visao!=='cr'&&' · '+registros.length+' registro(s)'}</span></div>
        {visao==='gps'&&<p>Tarefas realizadas na GPSVISTA vinculadas pelo número da auditoria pai.</p>}
        {visao==='vigilantes'&&<p>O resultado corresponde ao checklist de cada auditoria.</p>}
        {visao==='cr'?<ConsolidadoNC grupos={fatia} abrir={abrir} faixa={faixa} editar={editar} cobrar={cobrar}/>:
-         <AcompanhamentoNC visao={visao} registros={fatia} abrir={abrir} abrirAuditoria={setAuditoriaAberta} cobrar={cobrar} editar={editar}/>}
+         <AcompanhamentoPorCR visao={visao} grupos={fatia} abrir={abrir} abrirAuditoria={setAuditoriaAberta} cobrar={cobrar} editar={editar}/>}
        {paginas>1&&<footer><span>Página {pagina} de {paginas}</span>
          <button className="button" disabled={pagina<=1} onClick={()=>setPage(pagina-1)}>Anterior</button>
          <button className="button" disabled={pagina>=paginas} onClick={()=>setPage(pagina+1)}>Próxima</button></footer>}

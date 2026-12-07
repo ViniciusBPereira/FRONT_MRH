@@ -39,3 +39,7 @@
 .nc-acompanhamento small.nc-late { color:#993b09; }
 .nc-acompanhamento td:first-child { min-width:145px; }
 .nc-acompanhamento .nc-row-actions { flex-wrap:wrap; }
+.nc-acompanhamento-grupos { display:grid; gap:8px; }
+.nc-acompanhamento-grupos > details { border:1px solid #dce4ef; border-radius:8px; }
+.nc-acompanhamento-grupos > details > summary { padding:12px; cursor:pointer; background:#f4f7fa; color:#145465; }
+.nc-acompanhamento-grupos > details > summary > span { display:inline-block; margin-left:12px; color:#526a7e; font-size:.85rem; }

@@ -26,6 +26,8 @@ function Auditoria({auditoria:n,itens,abrir,faixa,cobrar,editar}){
  {itens.length>0&&<div className="nc-scroll"><table><thead><tr><th>Pergunta</th><th>Resposta</th><th>Tratativa</th><th>Ações</th></tr></thead><tbody>{itens.map(item=><tr key={item.id}><td>{item.pergunta}</td><td><b className="nc-negative">{item.origem.resposta||'Não'}</b></td><td>{item.estado} · {faixa(item)}{item.origem.realizada_gps&&<small className="nc-gps-origem">GPSVISTA · {item.origem.realizada_gps.tarefas.map(numero=>'#'+numero).join(', ')}</small>}<small>{item.responsavel_nome||'Sem responsável'}</small></td><td><div className="nc-row-actions"><button className="button" onClick={()=>abrir(item.id,'tratar')}>{editar?'Tratar / anexar':'Consultar'}</button>{cobrar&&item.presente&&item.estado!=='Tratada'&&<><button className="button" onClick={()=>abrir(item.id,'email')}>Cobrar por e-mail</button><button className="button" onClick={()=>abrir(item.id,'whatsapp')}>Cobrar por WhatsApp</button></>}</div></td></tr>)}</tbody></table></div>}</section>;
 }
 
+export const chaveDoCr=audit=>audit.origem.cr_id||audit.contrato||audit.auditoria;
+
 export function consolidar(auditorias,ncs){
  const porId=new Map(auditorias.map(a=>[a.auditoria,{...a,itens:[]}]));
  for(const nc of ncs){
@@ -34,7 +36,7 @@ export function consolidar(auditorias,ncs){
  }
  const grupos=new Map();
  for(const audit of porId.values()){
-  const chave=audit.origem.cr_id||audit.contrato||audit.auditoria;
+  const chave=chaveDoCr(audit);
   if(!grupos.has(chave))grupos.set(chave,{chave,auditorias:[]});
   grupos.get(chave).auditorias.push(audit);
  }

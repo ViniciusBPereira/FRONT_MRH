@@ -1,3 +1,5 @@
+import {chaveDoCr} from './ConsolidadoNC';
+
 const dia=valor=>valor?String(valor).slice(0,10).split('-').reverse().join('/'):'—';
 const compararData=(a,b)=>String(b||'').localeCompare(String(a||''));
 
@@ -30,6 +32,30 @@ const colunas={
   vigilantes:['Vigilante auditado','CR / Auditoria','Resultado no checklist','Tratativas','Ações'],
   gps:['Vigilante auditado','CR / Auditoria pai','Tarefa filha','Conclusão na GPS','Ações'],
 };
+
+export function agruparRegistrosPorCr(registros){
+  const grupos=new Map();
+  for(const registro of registros){
+    const {auditoria}=registro;
+    const chave=chaveDoCr(auditoria);
+    if(!grupos.has(chave))grupos.set(chave,{chave,contrato:auditoria.contrato||'CR sem descrição',registros:[]});
+    grupos.get(chave).registros.push(registro);
+  }
+  return [...grupos.values()].sort((a,b)=>a.contrato.localeCompare(b.contrato,'pt-BR',{numeric:true}));
+}
+
+export function AcompanhamentoPorCR({grupos,...props}){
+  if(!grupos.length)return <p>Nenhum registro para os filtros selecionados.</p>;
+  return <div className="nc-acompanhamento-grupos">{grupos.map(grupo=>
+    <details key={grupo.chave} open={grupos.length===1||undefined}>
+      <summary>
+        <strong>{grupo.contrato}</strong>
+        <span>{grupo.registros.length} registro(s)</span>
+      </summary>
+      <AcompanhamentoNC {...props} registros={grupo.registros}/>
+    </details>
+  )}</div>;
+}
 
 export function AcompanhamentoNC({visao,registros,abrir,abrirAuditoria,cobrar,editar}){
   if(!registros.length)return <p>Nenhum registro para os filtros selecionados.</p>;
