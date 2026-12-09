@@ -1,4 +1,5 @@
 import {chaveDoCr} from './ConsolidadoNC';
+import {identificarVigilante} from './vigilantesNC';
 
 const dia=valor=>valor?String(valor).slice(0,10).split('-').reverse().join('/'):'—';
 const compararData=(a,b)=>String(b||'').localeCompare(String(a||''));
@@ -14,7 +15,7 @@ export function registrosDoAcompanhamento(visao,grupos){
       for(const nc of auditoria.itens){
         for(const numero of nc.origem.realizada_gps?.tarefas||[])porTarefa.set(String(numero),nc);
       }
-      return (auditoria.origem.tarefas_nc||[]).filter(tarefa=>tarefa.realizada).map(tarefa=>({
+      return (auditoria.origem.tarefas_nc||[]).map(tarefa=>({
         auditoria,tarefa,nc:porTarefa.get(String(tarefa.numero)),id:auditoria.auditoria+'/'+tarefa.numero
       }));
     }).sort((a,b)=>compararData(a.tarefa.termino,b.tarefa.termino));
@@ -29,8 +30,8 @@ export function registrosDoAcompanhamento(visao,grupos){
 const colunas={
   pendentes:['Vigilante auditado','CR / Auditoria','Pergunta da NC','Prazo','Ações'],
   tratadas:['Vigilante auditado','CR / Auditoria','Pergunta da NC','Conclusão','Ações'],
-  vigilantes:['Vigilante auditado','CR / Auditoria','Resultado no checklist','Tratativas','Ações'],
-  gps:['Vigilante auditado','CR / Auditoria pai','Tarefa filha','Conclusão na GPS','Ações'],
+  vigilantes:['Vigilante auditado','Auditoria PF','Supervisão','Situação','Ações'],
+  gps:['Vigilante auditado','CR / Auditoria pai','Tarefa filha','Situação na origem','Ações'],
 };
 
 export function agruparRegistrosPorCr(registros){
@@ -44,23 +45,24 @@ export function agruparRegistrosPorCr(registros){
   return [...grupos.values()].sort((a,b)=>a.contrato.localeCompare(b.contrato,'pt-BR',{numeric:true}));
 }
 
-export function AcompanhamentoPorCR({grupos,...props}){
+export function AcompanhamentoAgrupado({grupos,porVigilante,...props}){
   if(!grupos.length)return <p>Nenhum registro para os filtros selecionados.</p>;
   return <div className="nc-acompanhamento-grupos">{grupos.map(grupo=>
     <details key={grupo.chave} open={grupos.length===1||undefined}>
       <summary>
-        <strong>{grupo.contrato}</strong>
+        <strong>{porVigilante?grupo.nome||'Vigilante não identificado':grupo.contrato}</strong>
+        {porVigilante&&grupo.distinguir&&grupo.re&&<span>RE {grupo.re}</span>}
         <span>{grupo.registros.length} registro(s)</span>
       </summary>
-      <AcompanhamentoNC {...props} registros={grupo.registros}/>
+      <AcompanhamentoNC {...props} porVigilante={porVigilante} registros={grupo.registros}/>
     </details>
   )}</div>;
 }
 
-export function AcompanhamentoNC({visao,registros,abrir,abrirAuditoria,cobrar,editar}){
+export function AcompanhamentoNC({visao,registros,abrir,abrirAuditoria,abrirCobranca,cobrar,editar,porVigilante}){
   if(!registros.length)return <p>Nenhum registro para os filtros selecionados.</p>;
   return <div className="nc-scroll"><table className="nc-acompanhamento">
-    <thead><tr>{colunas[visao].map(coluna=><th scope="col" key={coluna}>{coluna}</th>)}</tr></thead>
+    <thead><tr>{colunas[visao].slice(porVigilante?1:0).map(coluna=><th scope="col" key={coluna}>{coluna}</th>)}</tr></thead>
     <tbody>{registros.map(({id,auditoria,nc,tarefa})=>{
       const origem=auditoria.origem;
       const presentes=auditoria.itens.filter(item=>item.presente);
@@ -69,15 +71,17 @@ export function AcompanhamentoNC({visao,registros,abrir,abrirAuditoria,cobrar,ed
       const semNc=!auditoria.itens.length&&!(origem.tarefas_nc||[]).length&&!origem.fora_origem;
       const gps=nc?.origem.realizada_gps;
       return <tr key={id}>
-        <td><strong>{origem.colaborador||nc?.origem.colaborador||'Não identificado'}</strong></td>
-        <td>{auditoria.contrato||'CR sem descrição'}<small>#{auditoria.numero} · {dia(origem.execucao)}</small></td>
+        {!porVigilante&&<td><strong>{identificarVigilante(origem.colaborador||nc?.origem.colaborador).nome||'Não identificado'}</strong></td>}
+        <td><strong>#{auditoria.numero}</strong><small>{dia(origem.execucao)}</small>{porVigilante&&<small>{auditoria.contrato}</small>}</td>
         {visao==='vigilantes'?<>
-          <td><span className={semNc?'nc-status-conforme':'nc-status-pendente'}>
-            {origem.fora_origem?'Auditoria arquivada':semNc?'Conforme na auditoria':'Não conforme na auditoria'}
-          </span></td><td>{abertas} abertas · {tratadas} tratadas</td>
+          <td>{origem.supervisor||'—'}<small>{[origem.gerente,origem.regional].filter(Boolean).join(' · ')}</small></td>
+          <td><span className={semNc||(!abertas&&tratadas)?'nc-status-conforme':'nc-status-pendente'}>
+            {origem.fora_origem?'Auditoria arquivada':semNc?'Conforme':abertas?abertas+' NC(s) em aberto':tratadas?'Tratativas concluídas':'NCs no histórico GPSVISTA'}
+          </span>{tratadas>0&&<small>{tratadas} tratada(s)</small>}</td>
         </>:tarefa?<>
           <td><strong>#{tarefa.numero}</strong> · {tarefa.nome||'NC'}<small>{nc?'Pergunta vinculada':'Vínculo pela auditoria pai'}</small></td>
-          <td>{dia(tarefa.termino)}<small>{tarefa.executado_por||tarefa.status}</small></td>
+          <td>{tarefa.realizada?'Realizada':'Em aberto na última consulta'}{tarefa.arquivada&&' · Arquivada'}
+            <small>{tarefa.realizada?'Término '+dia(tarefa.termino):'Prazo '+dia(tarefa.prazo)}</small></td>
         </>:<>
           <td>{nc.pergunta}<small>{nc.estado}{!nc.presente?' · Fora da origem':''}</small></td>
           <td>{visao==='tratadas'?dia(nc.conclusao):dia(nc.prazo)}
@@ -88,10 +92,8 @@ export function AcompanhamentoNC({visao,registros,abrir,abrirAuditoria,cobrar,ed
         <td><div className="nc-row-actions">
           {nc&&<button className="button" onClick={()=>abrir(nc.id,'tratar')}>{visao==='pendentes'&&editar?'Tratar':'Ver NC'}</button>}
           <button className="button" onClick={()=>abrirAuditoria(auditoria)}>Ver auditoria</button>
-          {visao==='pendentes'&&cobrar&&<>
-            <button className="button" onClick={()=>abrir(nc.id,'email')}>E-mail</button>
-            <button className="button" onClick={()=>abrir(nc.id,'whatsapp')}>WhatsApp</button>
-          </>}
+          {visao==='vigilantes'&&cobrar&&abertas>0&&
+            <button className="button primary" onClick={()=>abrirCobranca(auditoria)}>Enviar link</button>}
         </div></td>
       </tr>;
     })}</tbody>
