@@ -1,0 +1,73 @@
+.regulatorio-tabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem;
+  border: 1px solid #d8e2ef;
+  background: #fff;
+  border-radius: .55rem;
+  padding: .25rem;
+  margin: 0 0 1.2rem;
+}
+
+.regulatorio-tabs a {
+  padding: .5rem .85rem;
+  border-radius: .35rem;
+  color: #415875;
+  text-decoration: none;
+  font-size: .86rem;
+  font-weight: 650;
+}
+
+.regulatorio-tabs a:hover { background: #f0f4f9; }
+.regulatorio-tabs a.active { color: #fff; background: #172437; }
+
+.igesp {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.igesp .page-heading { margin: 0; }
+.igesp .panel, .igesp dialog { padding: 1rem; min-width: 0; }
+.igesp h2, .igesp h3 { margin: 0 0 .55rem; }
+.igesp label { display: grid; gap: .35rem; font-weight: 550; }
+.igesp input, .igesp select, .igesp textarea {
+  min-width: 0;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: .45rem .65rem;
+  border: 1px solid #cbd8e9;
+  border-radius: .4rem;
+  background: #fff;
+  color: #172437;
+  font: inherit;
+}
+
+.igesp textarea { min-height: 5rem; resize: vertical; }
+.igesp details { padding: .65rem 0; }
+.igesp details summary { cursor: pointer; margin-bottom: .45rem; }
+.igesp .igesp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .8rem; }
+.igesp .igesp-stack { display: grid; gap: .8rem; }
+.igesp .igesp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.igesp .igesp-metric { margin: .3rem 0 0; font-size: 1.65rem; font-weight: 750; }
+.igesp .igesp-scroll { overflow-x: auto; }
+.igesp table { width: 100%; border-collapse: collapse; }
+.igesp th, .igesp td { padding: .6rem; text-align: left; border-bottom: 1px solid #e1e8f0; vertical-align: top; }
+.igesp th { background: #f1f5fa; font-size: .8rem; }
+.igesp .igesp-pill { display: inline-block; border-radius: 1rem; background: #eaf1fa; color: #203b5d; padding: .24rem .6rem; white-space: nowrap; }
+.igesp .igesp-pill[data-status="Aguardando aprovação"] { background: #fff1d8; color: #704500; }
+.igesp .igesp-pill[data-status="Resolvido"] { background: #e4f5e9; color: #145536; }
+.igesp .igesp-termo { white-space: pre-wrap; line-height: 1.55; max-height: 50vh; overflow: auto; }
+.igesp .igesp-termo-form { max-width: 34rem; }
+.igesp .igesp-end { justify-content: space-between; }
+.igesp small { display: block; color: #485f79; }
+.igesp .igesp-status { min-height: 1.2rem; }
+.igesp dialog { border: 1px solid #d8e2ef; border-radius: .65rem; width: min(94vw, 36rem); color: inherit; }
+.igesp dialog::backdrop { background: rgb(20 37 59 / .45); }
+
+.igesp .igesp-barra { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(3rem, 1fr) 3rem; align-items: center; gap: .65rem; }
+.igesp .igesp-barra progress { width: 100%; height: .75rem; accent-color: #2866da; }
+.igesp .igesp-barra strong { text-align: right; }
+
+.igesp .igesp-check input { width: 1rem; min-height: 1rem; margin: 0; }
