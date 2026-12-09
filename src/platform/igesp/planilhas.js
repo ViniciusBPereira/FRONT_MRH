@@ -41,6 +41,14 @@ function celulaExcel(valor) {
 
 export async function anexarPlanilha(form, campo, arquivo) {
   if (!arquivo) return;
+  if (['portal', 'demitidos'].includes(campo) && /\.xls[xm]$/i.test(arquivo.name)) {
+    const maximoMb = campo === 'portal' ? 25 : 110;
+    if (arquivo.size > maximoMb * 1024 * 1024) {
+      throw new Error('O arquivo ' + arquivo.name + ' excede ' + maximoMb + ' MB.');
+    }
+    form.append(campo, arquivo);
+    return;
+  }
   if (arquivo.size > limite) throw new Error(`O arquivo ${arquivo.name} excede 12 MB.`);
   const bytes = await arquivo.arrayBuffer();
   let grade;
@@ -61,12 +69,13 @@ export async function anexarPlanilha(form, campo, arquivo) {
       throw new Error(`Não foi possível abrir ${arquivo.name}. Salve como XLSX ou CSV e tente novamente.`);
     }
     const folha = workbook.worksheets[0];
-    if (!folha || folha.columnCount > 200 || folha.rowCount > 100001) {
+    const colunas = folha?.columnCount;
+    if (!folha || colunas > 200 || folha.rowCount > 100001) {
       throw new Error(`Confira o cabeçalho, o limite de 100 mil linhas e as 200 colunas de ${arquivo.name}.`);
     }
     grade = [];
     folha.eachRow(row => {
-      grade.push(Array.from({ length: folha.columnCount }, (_, i) => celulaExcel(row.getCell(i + 1).value)));
+      grade.push(Array.from({ length: colunas }, (_, i) => celulaExcel(row.getCell(i + 1).value)));
     });
   } else {
     throw new Error('Use CSV, XLSX ou XLSM. Para um arquivo XLS antigo, salve como XLSX antes de enviar.');

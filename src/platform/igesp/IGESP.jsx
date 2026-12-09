@@ -56,18 +56,31 @@ function Termo({ termo, aceitar, ocupado }) {
 }
 
 function Importar({ executar, abrir, ocupado }) {
+  const [progresso, setProgresso] = useState('');
   async function enviar(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     executar(async () => {
-      for (const campo of ['portal', 'gesp', 'demitidos']) {
-        const arquivo = form.get(campo);
-        form.delete(campo);
-        if (arquivo?.size) await anexarPlanilha(form, campo, arquivo);
+      setProgresso('Preparando os arquivos…');
+      try {
+        for (const campo of ['portal', 'gesp', 'demitidos']) {
+          const arquivo = form.get(campo);
+          form.delete(campo);
+          if (arquivo?.size) await anexarPlanilha(form, campo, arquivo);
+        }
+        setProgresso('Enviando os arquivos…');
+        const { data } = await api.post(base + '/conferencias', form, {
+          timeout: 480000,
+          onUploadProgress: ({ progress }) => {
+            if (progress >= 1) setProgresso('Arquivos enviados. Cruzando os dados no servidor…');
+            else if (progress != null) setProgresso('Enviando os arquivos · ' + Math.round(progress * 100) + '%');
+          },
+        });
+        abrir(data.id);
+        return 'Conferência processada e salva.';
+      } finally {
+        setProgresso('');
       }
-      const { data } = await api.post(base + '/conferencias', form, { timeout: 120000 });
-      abrir(data.id);
-      return 'Conferência processada e salva.';
     });
   }
 
@@ -76,7 +89,7 @@ function Importar({ executar, abrir, ocupado }) {
     <div className="igesp-grid">
       <label>Portal GPS · CNVReciclagem<input type="file" name="portal" accept={formato} required /></label>
       <label>GESP · Exportação de Pessoas<input type="file" name="gesp" accept={formato} required /></label>
-      <label>Relatório de demitidos · Opcional<input type="file" name="demitidos" accept={formato} /></label>
+      <label>Efetivos ou relatório de demitidos · Opcional<input type="file" name="demitidos" accept={formato} /></label>
     </div>
     <details>
       <summary>Filtros do Portal GPS</summary>
@@ -87,7 +100,8 @@ function Importar({ executar, abrir, ocupado }) {
         <label>Recém-admitido · dias<input name="dias" type="number" min="1" max="365" defaultValue="30" required /></label>
       </div>
     </details>
-    <small>Use CSV, XLSX ou XLSM. As listas de exceção salvas são aplicadas na comparação.</small>
+    <small>Use CSV, XLSX ou XLSM. O relatório de Efetivos em Excel aceita até 110 MB e é usado para consultar datas de demissão. As listas de exceção salvas são aplicadas na comparação.</small>
+    {progresso && <p role="status">{progresso}</p>}
     <div className="igesp-actions"><button className="button primary" disabled={ocupado}>{ocupado ? 'Processando…' : 'Processar conferência'}</button></div>
   </form>;
 }
