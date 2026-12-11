@@ -329,8 +329,8 @@ function Aprovacoes({ revisao, usuarioId, editar, executar, ocupado }) {
 
 const modosEnvio = {
   arquivo: 'Teste local: os e-mails são salvos como arquivos .eml em API_MRH/.local/emails-igesp. Nada sai para a internet.',
-  smtp: 'Os e-mails são enviados pelo servidor SMTP do Regulatório.',
-  'outlook-web': 'Os e-mails são enviados pelo Outlook conectado em Administração › Outlook, um por destinatário e em texto simples.',
+  smtp: 'Os e-mails são enviados pelo servidor SMTP configurado para o IGESP.',
+  'outlook-web': 'Os e-mails são enviados pelo Outlook Web da conta do IGESP, um por destinatário, no formato visual.',
   desligado: 'O envio de e-mails está desligado neste ambiente.',
 };
 
@@ -354,7 +354,7 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
       <div><h2>Quem recebe os e-mails</h2>
         <p>Ao concluir cada conferência, a visão geral e as pendências abertas são enviadas automaticamente a todos os usuários ativos com acesso ao IGESP. O CPF vai mascarado. Para incluir ou retirar alguém, ajuste o acesso ao IGESP em Administração.</p></div>
       <Resultado consulta={destinatarios}>{({ modo, teste, destinatarios: itens }) => <>
-        <p className={'notice' + (modo === 'smtp' && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
+        <p className={'notice' + (['smtp', 'outlook-web'].includes(modo) && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
         {teste && <p className="notice igesp-aviso">Trava de teste local ativa: todos os e-mails vão somente para o endereço abaixo.</p>}
         <Tabela rotulo="Destinatários" colunas={['Nome', 'E-mail']}
           vazio={!itens.length && 'Nenhum usuário ativo com acesso ao IGESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
