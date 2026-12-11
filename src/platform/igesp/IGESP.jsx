@@ -77,7 +77,7 @@ function Importar({ executar, abrir, ocupado }) {
           },
         });
         abrir(data.id);
-        return 'Conferência processada e salva.';
+        return 'Conferência processada e salva. A visão geral está sendo enviada por e-mail a quem tem acesso ao IGESP.';
       } finally {
         setProgresso('');
       }
@@ -327,10 +327,70 @@ function Aprovacoes({ revisao, usuarioId, editar, executar, ocupado }) {
   </section>;
 }
 
+const modosEnvio = {
+  arquivo: 'Teste local: os e-mails são salvos como arquivos .eml em API_MRH/.local/emails-igesp. Nada sai para a internet.',
+  smtp: 'Os e-mails são enviados pelo servidor SMTP do Regulatório.',
+  'outlook-web': 'Os e-mails são enviados pelo Outlook conectado em Administração › Outlook, um por destinatário e em texto simples.',
+  desligado: 'O envio de e-mails está desligado neste ambiente.',
+};
+
+function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
+  const [selecionada, setSelecionada] = useState('');
+  const id = conferencias.find(c => c.id === selecionada)?.id || conferencias[0]?.id;
+  const destinatarios = useConsulta('/destinatarios', revisao);
+  const envios = useConsulta(id ? '/conferencias/' + id + '/envios' : null, revisao);
+
+  function enviar() {
+    if (!window.confirm('Reenviar por e-mail a visão geral desta conferência a todos com acesso ao IGESP?')) return;
+    executar(async () => {
+      const { data } = await api.post(base + '/conferencias/' + id + '/notificar', { pedido: crypto.randomUUID() }, { timeout: 180000 });
+      const concluidos = data.resultado.filter(item => item.ok).length;
+      return `${concluidos} de ${data.resultado.length} e-mail(s) concluído(s). Confira o detalhe no histórico de envios.`;
+    });
+  }
+
+  return <>
+    <section className="panel igesp-stack">
+      <div><h2>Quem recebe os e-mails</h2>
+        <p>Ao concluir cada conferência, a visão geral e as pendências abertas são enviadas automaticamente a todos os usuários ativos com acesso ao IGESP. O CPF vai mascarado. Para incluir ou retirar alguém, ajuste o acesso ao IGESP em Administração.</p></div>
+      <Resultado consulta={destinatarios}>{({ modo, teste, destinatarios: itens }) => <>
+        <p className={'notice' + (modo === 'smtp' && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
+        {teste && <p className="notice igesp-aviso">Trava de teste local ativa: todos os e-mails vão somente para o endereço abaixo.</p>}
+        <Tabela rotulo="Destinatários" colunas={['Nome', 'E-mail']}
+          vazio={!itens.length && 'Nenhum usuário ativo com acesso ao IGESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
+          {itens.map(item => <tr key={item.email}><td>{item.nome}</td><td>{item.email}</td></tr>)}
+        </Tabela>
+      </>}</Resultado>
+    </section>
+    <section className="panel igesp-stack">
+      <h2>Envios por conferência</h2>
+      {!id ? <p className="notice">Nenhuma conferência processada ainda.</p> : <>
+        <div className="igesp-grid">
+          <label>Conferência<select value={id} onChange={e => setSelecionada(e.target.value)}>
+            {conferencias.map(c => <option key={c.id} value={c.id}>{dataHora(c.criada_em)} · {c.usuario}</option>)}
+          </select></label>
+        </div>
+        <div className="igesp-actions">
+          <button className="button" disabled={ocupado} onClick={() => executar(async () => {})}>Atualizar</button>
+          {gerenciar && <button className="button" disabled={ocupado} onClick={enviar}>Reenviar e-mails</button>}
+        </div>
+        <Resultado consulta={envios}>{itens => <Tabela rotulo="Histórico de envios" colunas={['Data', 'Disparado por', 'Resultado']}
+          vazio={!itens.length && 'Nenhum envio registrado para esta conferência.'}>
+          {itens.map(item => <tr key={item.id}>
+            <td>{dataHora(item.criado_em)}</td><td>{item.usuario}</td>
+            <td>{item.resultado.length ? item.resultado.map(r => <small key={r.email}>{r.ok ? '✔' : '✖'} {r.email} · {r.detalhe}</small>) : 'Envio em andamento. Atualize em instantes.'}</td>
+          </tr>)}
+        </Tabela>}</Resultado>
+      </>}
+    </section>
+  </>;
+}
+
 const acoesAuditoria = {
   conferencia_criada: 'Conferência criada', conferencia_exportada: 'Excel exportado', conferencia_arquivada: 'Conferência arquivada',
   termo_aceito: 'Termo aceito', validacao: 'Validação', reabertura: 'Reabertura', recusa: 'Recusa', aprovacao: 'Aprovação',
   excecao_salva: 'Exceção salva', excecao_removida: 'Exceção removida',
+  notificacao_enviada: 'Visão geral enviada por e-mail',
 };
 
 function Auditoria({ revisao }) {
@@ -414,7 +474,7 @@ export default function IGESP() {
   const termo = useConsulta('/termo', revisaoTermo);
   const conferencias = useConsulta(termo.data?.aceito ? '/conferencias' : null, revisao);
   const secoes = [['painel', 'Visão geral'], ['nova', 'Nova conferência'], ['casos', 'Pendências'],
-    ['historico', 'Histórico'], ['excecoes', 'Listas de exceção'],
+    ['historico', 'Histórico'], ['excecoes', 'Listas de exceção'], ['notificacoes', 'Notificações'],
     ...(aprovar ? [['aprovacoes', 'Aprovações'], ['auditoria', 'Auditoria']] : [])];
 
   async function executar(acao) {
@@ -450,8 +510,9 @@ export default function IGESP() {
       {tela === 'excecoes' && <Excecoes revisao={revisao} executar={executar} ocupado={ocupado} gerenciar={gerenciar} />}
       {tela === 'aprovacoes' && aprovar && <Aprovacoes revisao={revisao} usuarioId={user.id} executar={executar} ocupado={ocupado} editar={(item, modo) => { setErro(''); setDialogo({ item, modo }); }} />}
       {tela === 'auditoria' && aprovar && <Auditoria revisao={revisao} />}
-      {['painel', 'historico', 'casos'].includes(tela) && <Resultado consulta={conferencias}>{dados => {
+      {['painel', 'historico', 'casos', 'notificacoes'].includes(tela) && <Resultado consulta={conferencias}>{dados => {
         if (tela === 'painel') return <Painel conferencia={dados[0]} abrir={abrir} revisao={revisao} />;
+        if (tela === 'notificacoes') return <Notificacoes conferencias={dados} revisao={revisao} executar={executar} ocupado={ocupado} gerenciar={gerenciar} />;
         if (tela === 'historico') return <Historico conferencias={dados} abrir={abrir} executar={executar} gerenciar={gerenciar} ocupado={ocupado} />;
         return <Casos conferencias={dados} selecionada={selecionada} escolher={setSelecionada}
           revisao={revisao} editar={(item, modo) => { setErro(''); setDialogo({ item, modo }); }} />;
