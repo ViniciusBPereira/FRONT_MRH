@@ -371,11 +371,11 @@ function copiarMensagem(dados) {
   } catch { return false; }
 }
 
-const enderecoOutlook = ({ destinatarios, assunto }) => 'https://outlook.office.com/mail/0/deeplink/compose?bcc='
+const enderecoOutlook = ({ destinatarios, assunto }) => 'https://outlook.office.com/mail/0/deeplink/compose?to='
   + encodeURIComponent(destinatarios.join(';')) + '&subject=' + encodeURIComponent(assunto);
 
 // 1º clique monta a visão geral; 2º clique copia e abre o Outlook Web do próprio usuário,
-// com os destinatários em Cco e o assunto preenchidos. A pessoa cola (Ctrl+V) e clica em Enviar.
+// com os destinatários em Para e o assunto (o Outlook ignora Cco no link) preenchidos. A pessoa cola (Ctrl+V) e clica em Enviar.
 // (Abrir uma aba antes de ter a mensagem tirava o foco da página e travava a cópia.)
 // Estado próprio (sem o executar da página) para o painel não sumir quando a lista de conferências recarrega.
 function EnviarOutlook({ conferenciaId, ocupado }) {
@@ -418,7 +418,7 @@ function EnviarOutlook({ conferenciaId, ocupado }) {
         : pronta.copiado ? 'Visão geral copiada e Outlook aberto.' : 'Visão geral pronta para ' + pronta.destinatarios.length + ' destinatário(s).'}</strong>
       <ol className="igesp-passos">
         <li>Clique em <strong>Copiar e abrir o Outlook</strong>.</li>
-        <li>Na aba do Outlook, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Cco</strong> e o assunto.
+        <li>Na aba do Outlook, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Para</strong> e o assunto.
           Se for o primeiro acesso, entre com a sua conta e marque <strong>Continuar conectado</strong>.</li>
         <li>Clique no corpo do e-mail e cole com <strong>Ctrl+V</strong>.</li>
         <li>Clique em <strong>Enviar</strong>.</li>
