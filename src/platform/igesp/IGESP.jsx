@@ -77,7 +77,7 @@ function Importar({ executar, abrir, ocupado }) {
           },
         });
         abrir(data.id);
-        return 'Conferência processada e salva. A visão geral está sendo enviada por e-mail a quem tem acesso ao IGESP.';
+        return 'Conferência processada e salva. Para avisar a equipe, use “Enviar visão geral pelo Outlook” na Visão geral ou em Notificações.';
       } finally {
         setProgresso('');
       }
@@ -106,7 +106,7 @@ function Importar({ executar, abrir, ocupado }) {
   </form>;
 }
 
-function Painel({ conferencia, abrir, revisao }) {
+function Painel({ conferencia, abrir, revisao, ocupado }) {
   const indicadores = useConsulta(conferencia ? '/conferencias/' + conferencia.id + '/indicadores' : null, revisao);
   if (!conferencia) return <section className="panel igesp-stack">
     <h2>Primeira conferência</h2><p>Envie os relatórios do Portal GPS e do GESP para acompanhar divergências.</p>
@@ -117,6 +117,11 @@ function Painel({ conferencia, abrir, revisao }) {
     <section className="panel igesp-actions igesp-end">
       <div><h2>Última conferência</h2><small>{dataHora(conferencia.criada_em)} · {conferencia.usuario}</small></div>
       <button className="button" onClick={() => abrir('casos', conferencia.id)}>Ver pendências</button>
+    </section>
+    <section className="panel igesp-stack">
+      <div><h2>Avisar a equipe</h2>
+        <small>Abre o seu Outlook com a visão geral desta conferência pronta para colar e enviar a quem tem acesso ao IGESP.</small></div>
+      <EnviarOutlook key={conferencia.id} conferenciaId={conferencia.id} ocupado={ocupado} />
     </section>
     <div className="igesp-grid">
       {Object.entries(metricas).map(([chave, rotulo]) => <section key={chave} className="panel">
@@ -328,11 +333,106 @@ function Aprovacoes({ revisao, usuarioId, editar, executar, ocupado }) {
 }
 
 const modosEnvio = {
-  arquivo: 'Teste local: os e-mails são salvos como arquivos .eml em API_MRH/.local/emails-igesp. Nada sai para a internet.',
-  smtp: 'Os e-mails são enviados pelo servidor SMTP configurado para o IGESP.',
-  'outlook-web': 'Os e-mails são enviados pelo Outlook Web da conta do IGESP, um por destinatário, no formato visual.',
-  desligado: 'O envio de e-mails está desligado neste ambiente.',
+  arquivo: 'Teste local: os e-mails automáticos são salvos como arquivos .eml em API_MRH/.local/emails-igesp. Nada sai para a internet.',
+  smtp: 'Envio automático ligado: os e-mails saem pelo servidor SMTP configurado para o IGESP.',
+  'outlook-web': 'Envio automático ligado: os e-mails saem pelo Outlook Web da conta do IGESP, um por destinatário.',
+  desligado: 'O envio automático pelo servidor está desligado. Use o botão “Enviar visão geral pelo Outlook” para avisar a equipe.',
 };
+
+// Cópia com formatação: preferimos a Clipboard API (aceita a mensagem ainda carregando, dentro do clique);
+// sem ela, copia pela seleção de um elemento temporário.
+function copiarComSelecao(html) {
+  const area = document.createElement('div');
+  area.contentEditable = 'true';
+  area.style.cssText = 'position:fixed;left:-10000px;top:0;opacity:0;';
+  area.innerHTML = html;
+  document.body.appendChild(area);
+  const intervalo = document.createRange();
+  intervalo.selectNodeContents(area);
+  const selecao = window.getSelection();
+  selecao.removeAllRanges();
+  selecao.addRange(intervalo);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  selecao.removeAllRanges();
+  area.remove();
+  return ok;
+}
+
+async function copiarMensagem(dados) {
+  try {
+    if (window.ClipboardItem && navigator.clipboard?.write) {
+      const blob = (tipo, campo) => Promise.resolve(dados).then(d => new Blob([d[campo]], { type: tipo }));
+      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob('text/html', 'html'), 'text/plain': blob('text/plain', 'texto') })]);
+      return true;
+    }
+  } catch { /* tenta pela seleção */ }
+  return copiarComSelecao((await dados).html);
+}
+
+const enderecoOutlook = ({ destinatarios, assunto }) => 'https://outlook.office.com/mail/0/deeplink/compose?bcc='
+  + encodeURIComponent(destinatarios.join(';')) + '&subject=' + encodeURIComponent(assunto);
+
+// Monta a visão geral, copia para a área de transferência e abre o Outlook Web do próprio usuário,
+// com os destinatários em Cco e o assunto preenchidos. A pessoa cola (Ctrl+V) e clica em Enviar.
+// Estado próprio (sem o executar da página) para o painel não sumir quando a lista de conferências recarrega.
+function EnviarOutlook({ conferenciaId, ocupado }) {
+  const [pronta, setPronta] = useState(null);
+  const [preparando, setPreparando] = useState(false);
+  const [falha, setFalha] = useState('');
+  if (!conferenciaId) return null;
+
+  async function preparar() {
+    // A aba e a cópia precisam começar dentro do clique, senão o navegador bloqueia.
+    const janela = window.open('', '_blank');
+    const pedido = api.post(base + '/conferencias/' + conferenciaId + '/mensagem', {}).then(({ data }) => data);
+    const copia = copiarMensagem(pedido).catch(() => false);
+    setFalha('');
+    setPreparando(true);
+    try {
+      const dados = await pedido;
+      const copiado = await copia;
+      if (janela) { janela.opener = null; janela.location.href = enderecoOutlook(dados); }
+      setPronta({ ...dados, copiado });
+    } catch (e) {
+      janela?.close();
+      setFalha(messageOf(e));
+    } finally {
+      setPreparando(false);
+    }
+  }
+
+  async function copiarDeNovo() {
+    const copiado = await copiarMensagem(pronta);
+    setPronta({ ...pronta, copiado });
+  }
+
+  return <div className="igesp-stack">
+    <div className="igesp-actions">
+      <button className="button primary" disabled={ocupado || preparando} onClick={preparar}>
+        {preparando ? 'Preparando…' : 'Enviar visão geral pelo Outlook'}</button>
+    </div>
+    {falha && <p className="notice error" role="alert">{falha}</p>}
+    {pronta && <div className="notice igesp-aviso igesp-stack" role="status">
+      <strong>{pronta.copiado ? 'Visão geral copiada.' : 'Não foi possível copiar automaticamente.'} Falta enviar:</strong>
+      <ol className="igesp-passos">
+        {!pronta.copiado && <li>Clique em <strong>Copiar visão geral</strong>, abaixo.</li>}
+        <li>Na aba do Outlook que abriu, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Cco</strong> e o assunto.
+          Se for o primeiro acesso, entre com a sua conta e marque <strong>Continuar conectado</strong>.</li>
+        <li>Clique no corpo do e-mail e cole com <strong>Ctrl+V</strong>.</li>
+        <li>Clique em <strong>Enviar</strong>.</li>
+      </ol>
+      <div className="igesp-actions">
+        <button className="button" onClick={copiarDeNovo}>Copiar visão geral</button>
+        <a className="button" href={enderecoOutlook(pronta)} target="_blank" rel="noopener noreferrer">Abrir o Outlook de novo</a>
+        <button className="button" onClick={() => setPronta(null)}>Fechar</button>
+      </div>
+      <details><summary>Prévia do e-mail</summary>
+        <iframe className="igesp-previa" title="Prévia do e-mail" sandbox="" srcDoc={pronta.html} />
+      </details>
+    </div>}
+  </div>;
+}
 
 function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
   const [selecionada, setSelecionada] = useState('');
@@ -352,9 +452,9 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
   return <>
     <section className="panel igesp-stack">
       <div><h2>Quem recebe os e-mails</h2>
-        <p>Ao concluir cada conferência, a visão geral e as pendências abertas são enviadas automaticamente a todos os usuários ativos com acesso ao IGESP. O CPF vai mascarado. Para incluir ou retirar alguém, ajuste o acesso ao IGESP em Administração.</p></div>
+        <p>A visão geral e as pendências abertas vão para todos os usuários ativos com acesso ao IGESP, com o CPF mascarado. Para incluir ou retirar alguém, ajuste o acesso ao IGESP em Administração.</p></div>
       <Resultado consulta={destinatarios}>{({ modo, teste, destinatarios: itens }) => <>
-        <p className={'notice' + (['smtp', 'outlook-web'].includes(modo) && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
+        <p className={'notice' + (modo !== 'arquivo' && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
         {teste && <p className="notice igesp-aviso">Trava de teste local ativa: todos os e-mails vão somente para o endereço abaixo.</p>}
         <Tabela rotulo="Destinatários" colunas={['Nome', 'E-mail']}
           vazio={!itens.length && 'Nenhum usuário ativo com acesso ao IGESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
@@ -370,15 +470,19 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
             {conferencias.map(c => <option key={c.id} value={c.id}>{dataHora(c.criada_em)} · {c.usuario}</option>)}
           </select></label>
         </div>
+        <EnviarOutlook key={id} conferenciaId={id} ocupado={ocupado} />
         <div className="igesp-actions">
           <button className="button" disabled={ocupado} onClick={() => executar(async () => {})}>Atualizar</button>
-          {gerenciar && <button className="button" disabled={ocupado} onClick={enviar}>Reenviar e-mails</button>}
+          {gerenciar && destinatarios.data?.modo !== 'desligado' &&
+            <button className="button" disabled={ocupado} onClick={enviar}>Reenviar pelo envio automático</button>}
         </div>
-        <Resultado consulta={envios}>{itens => <Tabela rotulo="Histórico de envios" colunas={['Data', 'Disparado por', 'Resultado']}
+        <Resultado consulta={envios}>{itens => <Tabela rotulo="Histórico de envios" colunas={['Data', 'Feito por', 'Resultado']}
           vazio={!itens.length && 'Nenhum envio registrado para esta conferência.'}>
           {itens.map(item => <tr key={item.id}>
             <td>{dataHora(item.criado_em)}</td><td>{item.usuario}</td>
-            <td>{item.resultado.length ? item.resultado.map(r => <small key={r.email}>{r.ok ? '✔' : '✖'} {r.email} · {r.detalhe}</small>) : 'Envio em andamento. Atualize em instantes.'}</td>
+            <td>{item.modo === 'manual'
+              ? <><strong>Preparado no Outlook</strong> para {item.resultado.length} destinatário(s)<small>{item.resultado[0]?.detalhe}</small></>
+              : item.resultado.length ? item.resultado.map(r => <small key={r.email}>{r.ok ? '✔' : '✖'} {r.email} · {r.detalhe}</small>) : 'Envio em andamento. Atualize em instantes.'}</td>
           </tr>)}
         </Tabela>}</Resultado>
       </>}
@@ -390,7 +494,7 @@ const acoesAuditoria = {
   conferencia_criada: 'Conferência criada', conferencia_exportada: 'Excel exportado', conferencia_arquivada: 'Conferência arquivada',
   termo_aceito: 'Termo aceito', validacao: 'Validação', reabertura: 'Reabertura', recusa: 'Recusa', aprovacao: 'Aprovação',
   excecao_salva: 'Exceção salva', excecao_removida: 'Exceção removida',
-  notificacao_enviada: 'Visão geral enviada por e-mail',
+  notificacao_enviada: 'Visão geral enviada por e-mail', notificacao_preparada: 'Visão geral preparada no Outlook',
 };
 
 function Auditoria({ revisao }) {
@@ -511,7 +615,7 @@ export default function IGESP() {
       {tela === 'aprovacoes' && aprovar && <Aprovacoes revisao={revisao} usuarioId={user.id} executar={executar} ocupado={ocupado} editar={(item, modo) => { setErro(''); setDialogo({ item, modo }); }} />}
       {tela === 'auditoria' && aprovar && <Auditoria revisao={revisao} />}
       {['painel', 'historico', 'casos', 'notificacoes'].includes(tela) && <Resultado consulta={conferencias}>{dados => {
-        if (tela === 'painel') return <Painel conferencia={dados[0]} abrir={abrir} revisao={revisao} />;
+        if (tela === 'painel') return <Painel conferencia={dados[0]} abrir={abrir} revisao={revisao} ocupado={ocupado} />;
         if (tela === 'notificacoes') return <Notificacoes conferencias={dados} revisao={revisao} executar={executar} ocupado={ocupado} gerenciar={gerenciar} />;
         if (tela === 'historico') return <Historico conferencias={dados} abrir={abrir} executar={executar} gerenciar={gerenciar} ocupado={ocupado} />;
         return <Casos conferencias={dados} selecionada={selecionada} escolher={setSelecionada}
