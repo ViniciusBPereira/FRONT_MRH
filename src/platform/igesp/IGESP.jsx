@@ -289,7 +289,7 @@ function Excecoes({ revisao, executar, ocupado, gerenciar }) {
       const marcar = (cpf, sim) => setMarcados(atual => sim ? [...new Set([...atual, cpf])] : atual.filter(c => c !== cpf));
       return <>
         {gerenciar && itens.length > 0 && <div className="igesp-actions">
-          <label className="igesp-check"><input type="checkbox" checked={todosMarcados} disabled={ocupado}
+          <label className="igesp-todos"><input type="checkbox" checked={todosMarcados} disabled={ocupado}
             onChange={event => setMarcados(event.target.checked ? itens.map(item => item.cpf) : [])} />
             {filtro ? ` Selecionar todos os ${itens.length} encontrados` : ` Selecionar todos (${itens.length})`}</label>
           {marcadosVisiveis > 0 && <>
