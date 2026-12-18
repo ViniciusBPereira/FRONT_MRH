@@ -359,22 +359,24 @@ function copiarComSelecao(html) {
   return ok;
 }
 
-async function copiarMensagem(dados) {
+// Copia de forma síncrona, dentro do clique e antes de abrir o Outlook (a página ainda tem o foco).
+function copiarMensagem(dados) {
+  if (copiarComSelecao(dados.html)) return true;
   try {
-    if (window.ClipboardItem && navigator.clipboard?.write) {
-      const blob = (tipo, campo) => Promise.resolve(dados).then(d => new Blob([d[campo]], { type: tipo }));
-      await navigator.clipboard.write([new ClipboardItem({ 'text/html': blob('text/html', 'html'), 'text/plain': blob('text/plain', 'texto') })]);
-      return true;
-    }
-  } catch { /* tenta pela seleção */ }
-  return copiarComSelecao((await dados).html);
+    navigator.clipboard?.write?.([new ClipboardItem({
+      'text/html': new Blob([dados.html], { type: 'text/html' }),
+      'text/plain': new Blob([dados.texto], { type: 'text/plain' }),
+    })]);
+    return true;
+  } catch { return false; }
 }
 
 const enderecoOutlook = ({ destinatarios, assunto }) => 'https://outlook.office.com/mail/0/deeplink/compose?bcc='
   + encodeURIComponent(destinatarios.join(';')) + '&subject=' + encodeURIComponent(assunto);
 
-// Monta a visão geral, copia para a área de transferência e abre o Outlook Web do próprio usuário,
+// 1º clique monta a visão geral; 2º clique copia e abre o Outlook Web do próprio usuário,
 // com os destinatários em Cco e o assunto preenchidos. A pessoa cola (Ctrl+V) e clica em Enviar.
+// (Abrir uma aba antes de ter a mensagem tirava o foco da página e travava a cópia.)
 // Estado próprio (sem o executar da página) para o painel não sumir quando a lista de conferências recarrega.
 function EnviarOutlook({ conferenciaId, ocupado }) {
   const [pronta, setPronta] = useState(null);
@@ -383,28 +385,26 @@ function EnviarOutlook({ conferenciaId, ocupado }) {
   if (!conferenciaId) return null;
 
   async function preparar() {
-    // A aba e a cópia precisam começar dentro do clique, senão o navegador bloqueia.
-    const janela = window.open('', '_blank');
-    const pedido = api.post(base + '/conferencias/' + conferenciaId + '/mensagem', {}).then(({ data }) => data);
-    const copia = copiarMensagem(pedido).catch(() => false);
     setFalha('');
     setPreparando(true);
     try {
-      const dados = await pedido;
-      const copiado = await copia;
-      if (janela) { janela.opener = null; janela.location.href = enderecoOutlook(dados); }
-      setPronta({ ...dados, copiado });
+      const { data } = await api.post(base + '/conferencias/' + conferenciaId + '/mensagem', {});
+      setPronta({ ...data, copiado: null });
     } catch (e) {
-      janela?.close();
       setFalha(messageOf(e));
     } finally {
       setPreparando(false);
     }
   }
 
-  async function copiarDeNovo() {
-    const copiado = await copiarMensagem(pronta);
+  function copiarEAbrir() {
+    const copiado = copiarMensagem(pronta);
     setPronta({ ...pronta, copiado });
+    window.open(enderecoOutlook(pronta), '_blank', 'noopener');
+  }
+
+  function copiarDeNovo() {
+    setPronta({ ...pronta, copiado: copiarMensagem(pronta) });
   }
 
   return <div className="igesp-stack">
@@ -414,17 +414,18 @@ function EnviarOutlook({ conferenciaId, ocupado }) {
     </div>
     {falha && <p className="notice error" role="alert">{falha}</p>}
     {pronta && <div className="notice igesp-aviso igesp-stack" role="status">
-      <strong>{pronta.copiado ? 'Visão geral copiada.' : 'Não foi possível copiar automaticamente.'} Falta enviar:</strong>
+      <strong>{pronta.copiado === false ? 'Não foi possível copiar automaticamente.'
+        : pronta.copiado ? 'Visão geral copiada e Outlook aberto.' : 'Visão geral pronta para ' + pronta.destinatarios.length + ' destinatário(s).'}</strong>
       <ol className="igesp-passos">
-        {!pronta.copiado && <li>Clique em <strong>Copiar visão geral</strong>, abaixo.</li>}
-        <li>Na aba do Outlook que abriu, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Cco</strong> e o assunto.
+        <li>Clique em <strong>Copiar e abrir o Outlook</strong>.</li>
+        <li>Na aba do Outlook, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Cco</strong> e o assunto.
           Se for o primeiro acesso, entre com a sua conta e marque <strong>Continuar conectado</strong>.</li>
         <li>Clique no corpo do e-mail e cole com <strong>Ctrl+V</strong>.</li>
         <li>Clique em <strong>Enviar</strong>.</li>
       </ol>
       <div className="igesp-actions">
-        <button className="button" onClick={copiarDeNovo}>Copiar visão geral</button>
-        <a className="button" href={enderecoOutlook(pronta)} target="_blank" rel="noopener noreferrer">Abrir o Outlook de novo</a>
+        <button className="button primary" onClick={copiarEAbrir}>Copiar e abrir o Outlook</button>
+        <button className="button" onClick={copiarDeNovo}>Só copiar a visão geral</button>
         <button className="button" onClick={() => setPronta(null)}>Fechar</button>
       </div>
       <details><summary>Prévia do e-mail</summary>
