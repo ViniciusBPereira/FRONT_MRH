@@ -374,6 +374,50 @@ function copiarMensagem(dados) {
 const enderecoOutlook = ({ destinatarios, assunto }) => 'https://outlook.office.com/mail/0/deeplink/compose?to='
   + encodeURIComponent(destinatarios.join(';')) + '&subject=' + encodeURIComponent(assunto);
 
+// Arquivo .eml de rascunho (X-Unsent): o Outlook instalado abre já com destinatários, assunto e o visual completo.
+function base64Utf8(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binario);
+}
+const quebrar76 = texto => texto.match(/.{1,76}/g)?.join('\r\n') ?? '';
+function assuntoMime(assunto) {
+  const pedacos = Array.from(assunto).reduce((lista, c, i) => { if (i % 20 === 0) lista.push(''); lista[lista.length - 1] += c; return lista; }, []);
+  return pedacos.map(p => '=?UTF-8?B?' + base64Utf8(p) + '?=').join('\r\n ');
+}
+function baixarEml({ destinatarios, assunto, texto, html }) {
+  const fronteira = 'igesp-' + Math.random().toString(36).slice(2);
+  const eml = [
+    'To: ' + destinatarios.join(', '),
+    'Subject: ' + assuntoMime(assunto),
+    'X-Unsent: 1',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/alternative; boundary="' + fronteira + '"',
+    '',
+    '--' + fronteira,
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    quebrar76(base64Utf8(texto)),
+    '--' + fronteira,
+    'Content-Type: text/html; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    quebrar76(base64Utf8(html)),
+    '--' + fronteira + '--',
+    '',
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'IGESP-visao-geral-' + new Date().toISOString().slice(0, 10) + '.eml';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 // 1º clique monta a visão geral; 2º clique copia e abre o Outlook Web do próprio usuário,
 // com os destinatários em Para e o assunto (o Outlook ignora Cco no link) preenchidos. A pessoa cola (Ctrl+V) e clica em Enviar.
 // (Abrir uma aba antes de ter a mensagem tirava o foco da página e travava a cópia.)
@@ -417,13 +461,16 @@ function EnviarOutlook({ conferenciaId, ocupado }) {
       <strong>{pronta.copiado === false ? 'Não foi possível copiar automaticamente.'
         : pronta.copiado ? 'Visão geral copiada e Outlook aberto.' : 'Visão geral pronta para ' + pronta.destinatarios.length + ' destinatário(s).'}</strong>
       <ol className="igesp-passos">
-        <li>Clique em <strong>Copiar e abrir o Outlook</strong>.</li>
+        <li><strong>Outlook instalado no computador:</strong> clique em <strong>Baixar e-mail pronto</strong>, abra o arquivo baixado
+          e clique em <strong>Enviar</strong> (já vem com destinatários, assunto e visual). Pronto, os passos abaixo não são necessários.</li>
+        <li><strong>Outlook no navegador:</strong> clique em <strong>Copiar e abrir o Outlook</strong>.</li>
         <li>Na aba do Outlook, confira os {pronta.destinatarios.length} destinatário(s) em <strong>Para</strong> e o assunto.
           Se for o primeiro acesso, entre com a sua conta e marque <strong>Continuar conectado</strong>.</li>
         <li>Clique no corpo do e-mail e cole com <strong>Ctrl+V</strong>.</li>
         <li>Clique em <strong>Enviar</strong>.</li>
       </ol>
       <div className="igesp-actions">
+        <button className="button primary" onClick={() => baixarEml(pronta)}>Baixar e-mail pronto</button>
         <button className="button primary" onClick={copiarEAbrir}>Copiar e abrir o Outlook</button>
         <button className="button" onClick={copiarDeNovo}>Só copiar a visão geral</button>
         <button className="button" onClick={() => setPronta(null)}>Fechar</button>
