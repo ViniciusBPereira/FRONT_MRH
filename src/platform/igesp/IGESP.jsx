@@ -224,7 +224,21 @@ function Casos({ conferencias, selecionada, escolher, revisao, editar }) {
 function Excecoes({ revisao, executar, ocupado, gerenciar }) {
   const [lista, setLista] = useState('suspensao');
   const [busca, setBusca] = useState('');
+  const [marcados, setMarcados] = useState([]);
   const consulta = useConsulta('/excecoes/' + lista, revisao);
+  useEffect(() => setMarcados([]), [lista, revisao]);
+
+  function removerMarcados(itens) {
+    const cpfs = itens.map(item => item.cpf).filter(cpf => marcados.includes(cpf));
+    const tudo = cpfs.length === (consulta.data || []).length;
+    const pergunta = tudo ? `Apagar TODOS os ${cpfs.length} CPF(s) desta lista? Esta ação não pode ser desfeita.`
+      : `Remover ${cpfs.length} CPF(s) selecionado(s) desta lista?`;
+    if (!cpfs.length || !window.confirm(pergunta)) return;
+    executar(async () => {
+      const { data } = await api.post(base + '/excecoes/' + lista + '/remover', { cpfs });
+      return `${data.quantidade} CPF(s) removido(s) da lista.`;
+    });
+  }
   function salvar(event, lote) {
     event.preventDefault();
     const elemento = event.currentTarget;
@@ -270,9 +284,25 @@ function Excecoes({ revisao, executar, ocupado, gerenciar }) {
     <Resultado consulta={consulta}>{dados => {
       const filtro = busca.trim().toLowerCase();
       const itens = dados.filter(item => [item.cpf, item.cpf.replace(/\D/g, ''), item.nome].some(v => v.toLowerCase().includes(filtro)));
-      return <Tabela rotulo="Lista de exceções" colunas={['CPF', 'Nome', 'Observação', ...(gerenciar ? ['Ações'] : [])]}
+      const marcadosVisiveis = itens.filter(item => marcados.includes(item.cpf)).length;
+      const todosMarcados = itens.length > 0 && marcadosVisiveis === itens.length;
+      const marcar = (cpf, sim) => setMarcados(atual => sim ? [...new Set([...atual, cpf])] : atual.filter(c => c !== cpf));
+      return <>
+        {gerenciar && itens.length > 0 && <div className="igesp-actions">
+          <label className="igesp-check"><input type="checkbox" checked={todosMarcados} disabled={ocupado}
+            onChange={event => setMarcados(event.target.checked ? itens.map(item => item.cpf) : [])} />
+            {filtro ? ` Selecionar todos os ${itens.length} encontrados` : ` Selecionar todos (${itens.length})`}</label>
+          {marcadosVisiveis > 0 && <>
+            <button className="button" disabled={ocupado} onClick={() => removerMarcados(itens)}>
+              {todosMarcados && !filtro ? `Apagar tudo (${marcadosVisiveis})` : `Remover selecionados (${marcadosVisiveis})`}</button>
+            <button className="button" onClick={() => setMarcados([])}>Limpar seleção</button>
+          </>}
+        </div>}
+        <Tabela rotulo="Lista de exceções" colunas={[...(gerenciar ? ['Selecionar'] : []), 'CPF', 'Nome', 'Observação', ...(gerenciar ? ['Ações'] : [])]}
         vazio={!itens.length && 'Nenhum CPF encontrado.'}>
         {itens.map(item => <tr key={item.cpf}>
+          {gerenciar && <td><label className="igesp-check"><input type="checkbox" checked={marcados.includes(item.cpf)} disabled={ocupado}
+            aria-label={'Selecionar ' + (item.nome || item.cpf)} onChange={event => marcar(item.cpf, event.target.checked)} /></label></td>}
           <td>{item.cpf}</td><td>{item.nome || '—'}</td><td>{item.observacao || '—'}</td>
           {gerenciar && <td><button className="button" disabled={ocupado} onClick={() => {
             if (window.confirm('Remover este CPF da lista?')) executar(async () => {
@@ -281,7 +311,7 @@ function Excecoes({ revisao, executar, ocupado, gerenciar }) {
             });
           }}>Remover</button></td>}
         </tr>)}
-      </Tabela>;
+      </Tabela></>;
     }}</Resultado>
   </section>;
 }
@@ -541,7 +571,7 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
 const acoesAuditoria = {
   conferencia_criada: 'Conferência criada', conferencia_exportada: 'Excel exportado', conferencia_arquivada: 'Conferência arquivada',
   termo_aceito: 'Termo aceito', validacao: 'Validação', reabertura: 'Reabertura', recusa: 'Recusa', aprovacao: 'Aprovação',
-  excecao_salva: 'Exceção salva', excecao_removida: 'Exceção removida',
+  excecao_salva: 'Exceção salva', excecao_removida: 'Exceção removida', excecoes_removidas: 'Exceções removidas em lote',
   notificacao_enviada: 'Visão geral enviada por e-mail', notificacao_preparada: 'Visão geral preparada no Outlook',
 };
 
