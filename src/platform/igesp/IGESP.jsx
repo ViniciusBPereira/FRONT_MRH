@@ -50,7 +50,7 @@ function Termo({ termo, aceitar, ocupado }) {
       aceitar({ versao: termo.versao, hash: termo.hash, assinatura: campos.get('assinatura') });
     }}>
       <label>Assinatura com o nome completo da conta<input name="assinatura" maxLength={120} required /></label>
-      <div className="igesp-actions"><button className="button primary" disabled={ocupado}>Aceitar e acessar IGESP</button></div>
+      <div className="igesp-actions"><button className="button primary" disabled={ocupado}>Aceitar e acessar GESP</button></div>
     </form>
   </section>;
 }
@@ -120,7 +120,7 @@ function Painel({ conferencia, abrir, revisao, ocupado }) {
     </section>
     <section className="panel igesp-stack">
       <div><h2>Avisar a equipe</h2>
-        <small>Abre o seu Outlook com a visão geral desta conferência pronta para colar e enviar a quem tem acesso ao IGESP.</small></div>
+        <small>Abre o seu Outlook com a visão geral desta conferência pronta para colar e enviar a quem tem acesso ao GESP.</small></div>
       <EnviarOutlook key={conferencia.id} conferenciaId={conferencia.id} ocupado={ocupado} />
     </section>
     <div className="igesp-grid">
@@ -154,7 +154,7 @@ function Historico({ conferencias, abrir, executar, ocupado, gerenciar }) {
           <button className="button" onClick={() => abrir('casos', item.id)}>Pendências</button>
           <button className="button" disabled={ocupado} onClick={() => executar(async () => {
             const { data } = await api.get(base + '/conferencias/' + item.id + '/export', { timeout: 120000 });
-            await baixarExcel(data, 'IGESP-' + item.criada_em.slice(0, 10) + '.xlsx');
+            await baixarExcel(data, 'GESP-' + item.criada_em.slice(0, 10) + '.xlsx');
           })}>Baixar Excel</button>
           {gerenciar && <button className="button" disabled={ocupado} onClick={() => {
             if (window.confirm('Arquivar esta conferência?')) executar(async () => {
@@ -334,8 +334,8 @@ function Aprovacoes({ revisao, usuarioId, editar, executar, ocupado }) {
 
 const modosEnvio = {
   arquivo: 'Teste local: os e-mails automáticos são salvos como arquivos .eml em API_MRH/.local/emails-igesp. Nada sai para a internet.',
-  smtp: 'Envio automático ligado: os e-mails saem pelo servidor SMTP configurado para o IGESP.',
-  'outlook-web': 'Envio automático ligado: os e-mails saem pelo Outlook Web da conta do IGESP, um por destinatário.',
+  smtp: 'Envio automático ligado: os e-mails saem pelo servidor SMTP configurado para o GESP.',
+  'outlook-web': 'Envio automático ligado: os e-mails saem pelo Outlook Web da conta do GESP, um por destinatário.',
   desligado: 'O envio automático pelo servidor está desligado. Use o botão “Enviar visão geral pelo Outlook” para avisar a equipe.',
 };
 
@@ -411,7 +411,7 @@ function baixarEml({ destinatarios, assunto, texto, html }) {
   const url = URL.createObjectURL(new Blob([eml], { type: 'message/rfc822' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'IGESP-visao-geral-' + new Date().toISOString().slice(0, 10) + '.eml';
+  link.download = 'GESP-visao-geral-' + new Date().toISOString().slice(0, 10) + '.eml';
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -489,7 +489,7 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
   const envios = useConsulta(id ? '/conferencias/' + id + '/envios' : null, revisao);
 
   function enviar() {
-    if (!window.confirm('Reenviar por e-mail a visão geral desta conferência a todos com acesso ao IGESP?')) return;
+    if (!window.confirm('Reenviar por e-mail a visão geral desta conferência a todos com acesso ao GESP?')) return;
     executar(async () => {
       const { data } = await api.post(base + '/conferencias/' + id + '/notificar', { pedido: crypto.randomUUID() }, { timeout: 180000 });
       const concluidos = data.resultado.filter(item => item.ok).length;
@@ -500,12 +500,12 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
   return <>
     <section className="panel igesp-stack">
       <div><h2>Quem recebe os e-mails</h2>
-        <p>A visão geral e as pendências abertas vão para todos os usuários ativos com acesso ao IGESP, com o CPF mascarado. Para incluir ou retirar alguém, ajuste o acesso ao IGESP em Administração.</p></div>
+        <p>A visão geral e as pendências abertas vão para todos os usuários ativos com acesso ao GESP, com o CPF mascarado. Para incluir ou retirar alguém, ajuste o acesso ao GESP em Administração.</p></div>
       <Resultado consulta={destinatarios}>{({ modo, teste, destinatarios: itens }) => <>
         <p className={'notice' + (modo !== 'arquivo' && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
         {teste && <p className="notice igesp-aviso">Trava de teste local ativa: todos os e-mails vão somente para o endereço abaixo.</p>}
         <Tabela rotulo="Destinatários" colunas={['Nome', 'E-mail']}
-          vazio={!itens.length && 'Nenhum usuário ativo com acesso ao IGESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
+          vazio={!itens.length && 'Nenhum usuário ativo com acesso ao GESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
           {itens.map(item => <tr key={item.email}><td>{item.nome}</td><td>{item.email}</td></tr>)}
         </Tabela>
       </>}</Resultado>
@@ -650,11 +650,11 @@ export default function IGESP() {
   }
 
   return <div className="igesp">
-    <header className="page-heading"><div><h1>IGESP</h1><p>Conferência de vigilantes entre o Portal GPS e o GESP.</p></div></header>
+    <header className="page-heading"><div><h1>GESP</h1><p>Conferência de vigilantes entre o Portal GPS e o GESP.</p></div></header>
     {!dialogo && erro && <p className="notice error" role="alert">{erro}</p>}
     {aviso && <p className="notice" role="status">{aviso}</p>}
     <Resultado consulta={termo}>{dados => dados.aceito ? <>
-      <nav className="section-tabs" aria-label="Seções do IGESP">
+      <nav className="section-tabs" aria-label="Seções do GESP">
         {secoes.map(([id, nome]) => <button key={id} type="button" className={id === tela ? 'selected' : ''}
           aria-current={id === tela ? 'page' : undefined} onClick={() => abrir(id)}>{nome}</button>)}
       </nav>

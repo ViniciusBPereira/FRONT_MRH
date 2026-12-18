@@ -9,7 +9,7 @@ export default function RegulatorioLayout() {
     <>
       <nav className="regulatorio-tabs" aria-label="Regulatório">
         <NavLink to="/regulatorio/tratativa-nc">Tratativa NC</NavLink>
-        {can('regulatorio', 'gesp') && <NavLink to="/regulatorio/igesp">IGESP</NavLink>}
+        {can('regulatorio', 'gesp') && <NavLink to="/regulatorio/igesp">GESP</NavLink>}
       </nav>
       <Outlet />
     </>
