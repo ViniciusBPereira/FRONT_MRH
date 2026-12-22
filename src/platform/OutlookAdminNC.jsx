@@ -1,3 +1,4 @@
+import TesteSessao from './TesteSessao';
 import {useEffect,useState} from 'react';
 import {api,messageOf} from '../services/api';
 
@@ -40,7 +41,7 @@ export default function OutlookAdminNC(){
   }
 
   return <section className="panel permission-panel">
-    <div className="panel-heading"><h2>Outlook da Tratativa NC</h2></div>
+    <div className="panel-heading"><h2>Outlook da plataforma</h2></div>
     {erro&&<p role="alert" className="notice error">{erro}</p>}
     {!outlook&&!erro&&<p role="status">Consultando a conexão…</p>}
     {outlook&&<p role="status">{outlook.mensagem||(outlook.ativo?
@@ -51,7 +52,7 @@ export default function OutlookAdminNC(){
         <ol>
           <li>Abra a sala privada. Em nome, use <strong>Operador</strong>. Em senha da sala, use a chave temporária abaixo.</li>
           <li>Assuma o controle do Chromium. Confira o endereço da Microsoft antes de entrar. Se solicitado, escolha manter a sessão iniciada.</li>
-          <li>Quando a caixa abrir, volte aqui e finalize. A janela fechará e o servidor verificará a conta.</li>
+          <li>Quando a caixa abrir, volte aqui e finalize. O acesso remoto será encerrado e o servidor verificará a conta.</li>
         </ol>
         <details><summary>Mostrar chave temporária da sala</summary>
           <code style={{overflowWrap:'anywhere',userSelect:'all'}}>{outlook.chave}</code>
@@ -70,5 +71,6 @@ export default function OutlookAdminNC(){
       {outlook.permiteSala&&<button className="button primary" disabled={ocupado} onClick={()=>acao('/parear')}>Iniciar login no servidor</button>}
     </>}
     {ocupado&&<p role="status">Aguarde a atualização da conexão…</p>}
+    {outlook?.central&&estado==='conectado'&&<TesteSessao url={endpoint} email/>}
   </section>;
 }

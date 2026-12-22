@@ -120,7 +120,7 @@ function Painel({ conferencia, abrir, revisao, ocupado }) {
     </section>
     <section className="panel igesp-stack">
       <div><h2>Avisar a equipe</h2>
-        <small>Abre o seu Outlook com a visão geral desta conferência pronta para colar e enviar a quem tem acesso ao GESP.</small></div>
+        <small>Envie a visão geral desta conferência à equipe com acesso ao GESP.</small></div>
       <EnviarOutlook key={conferencia.id} conferenciaId={conferencia.id} ocupado={ocupado} />
     </section>
     <div className="igesp-grid">
@@ -456,7 +456,24 @@ function EnviarOutlook({ conferenciaId, ocupado }) {
   const [pronta, setPronta] = useState(null);
   const [preparando, setPreparando] = useState(false);
   const [falha, setFalha] = useState('');
-  if (!conferenciaId) return null;
+  const {can}=useAuth();
+  const config=useConsulta('/destinatarios',conferenciaId);
+  const [resultado,setResultado]=useState('');
+  if (!conferenciaId||!config.data) return null;
+  if(config.data.central){
+    if(!can('regulatorio','gesp_gerenciar'))return <p>Solicite o envio ao gestor do GESP.</p>;
+    async function enviarCentral(){
+      if(!window.confirm('Enviar pelo Outlook da plataforma para '+config.data.destinatarios.length+' destinatário(s) do GESP?'))return;
+      setPreparando(true);setResultado('');
+      try{
+        const {data}=await api.post(base+'/conferencias/'+conferenciaId+'/notificar',{pedido:crypto.randomUUID()},{timeout:300000});
+        setResultado(data.resultado.filter(r=>r.ok).length+' de '+data.resultado.length+' confirmado(s). Consulte o histórico antes de reenviar.');
+      }catch(e){setResultado(messageOf(e)+' Confira o histórico antes de reenviar.');}
+      finally{setPreparando(false);}
+    }
+    return <div><button className="button primary" disabled={ocupado||preparando} onClick={enviarCentral}>{preparando?'Enviando…':'Enviar pelo Outlook da plataforma'}</button>
+      {resultado&&<p role="status">{resultado}</p>}</div>;
+  }
 
   async function preparar() {
     setFalha('');
@@ -532,7 +549,7 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
       <div><h2>Quem recebe os e-mails</h2>
         <p>A visão geral e as pendências abertas vão para todos os usuários ativos com acesso ao GESP, com o CPF mascarado. Para incluir ou retirar alguém, ajuste o acesso ao GESP em Administração.</p></div>
       <Resultado consulta={destinatarios}>{({ modo, teste, destinatarios: itens }) => <>
-        <p className={'notice' + (modo !== 'arquivo' && !teste ? '' : ' igesp-aviso')}>{modosEnvio[modo]}</p>
+        <p className={'notice' + (modo !== 'arquivo' && !teste ? '' : ' igesp-aviso')}>{destinatarios.data?.central?(modo==='desligado'?'Outlook compartilhado. Envio somente pelo botão da plataforma.':'Envio automático pelo Outlook compartilhado.'):modosEnvio[modo]}</p>
         {teste && <p className="notice igesp-aviso">Trava de teste local ativa: todos os e-mails vão somente para o endereço abaixo.</p>}
         <Tabela rotulo="Destinatários" colunas={['Nome', 'E-mail']}
           vazio={!itens.length && 'Nenhum usuário ativo com acesso ao GESP. Os administradores não recebem, a menos que tenham o acesso marcado na própria conta.'}>
@@ -551,7 +568,7 @@ function Notificacoes({ conferencias, revisao, executar, ocupado, gerenciar }) {
         <EnviarOutlook key={id} conferenciaId={id} ocupado={ocupado} />
         <div className="igesp-actions">
           <button className="button" disabled={ocupado} onClick={() => executar(async () => {})}>Atualizar</button>
-          {gerenciar && destinatarios.data?.modo !== 'desligado' &&
+          {gerenciar && !destinatarios.data?.central && destinatarios.data?.modo !== 'desligado' &&
             <button className="button" disabled={ocupado} onClick={enviar}>Reenviar pelo envio automático</button>}
         </div>
         <Resultado consulta={envios}>{itens => <Tabela rotulo="Histórico de envios" colunas={['Data', 'Feito por', 'Resultado']}

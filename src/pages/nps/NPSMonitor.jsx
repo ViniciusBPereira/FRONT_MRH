@@ -399,7 +399,7 @@ export default function NPSMonitor() {
      Em computador, abrimos o WhatsApp Web da sessão local.
      A mensagem fica pronta; o envio é sempre manual.
      ============================================================ */
-  function whatsapp(g) {
+  async function whatsapp(g) {
     const gerente = byManager[g.managerId];
 
     if (!g.arrivedAt) {
@@ -413,6 +413,15 @@ export default function NPSMonitor() {
       return;
     }
 
+    if(data.whatsappCentral){
+      if(!window.confirm('Enviar a confirmação de chegada de '+g.name+' para '+gerente.name+' pelo WhatsApp da plataforma?'))return;
+      try{
+        const resposta=await api('enviarWhatsappGerente',{id:g.id});
+        notify(resposta.resultado);
+        setSuccess(null);
+      }catch(e){notify(e.response?.data?.mensagem||'Sem confirmação. Confira o WhatsApp antes de tentar novamente.');}
+      return;
+    }
     const mensagem =
       `GRUPO GPS | CHECK-IN\n\n` +
       `Olá, ${gerente.name}!\n\n` +
@@ -485,7 +494,7 @@ export default function NPSMonitor() {
     {dialog?.type==='import'&&<Overlay title="Importar convidados" eyebrow="PLANILHA EXCEL / CSV" large close={close}><ImportSheet busy={busy} onImport={importGuests} close={close}/></Overlay>}
     {dialog?.type==='settings'&&<Overlay title="Configurações do evento" eyebrow="PREFERÊNCIAS" close={close}><form className="gpsr-form" onSubmit={async e=>{e.preventDefault();if(await mutate('editarEvento',{eventTitle:eventName})){close();notify('Evento atualizado.');}}}><label>Nome do evento<input required maxLength={90} value={eventName} onChange={e=>setEventName(e.target.value)}/></label><div className="gpsr-modal-actions"><button type="submit" className="gpsr-btn primary" disabled={busy}>Salvar nome</button><button type="button" className="gpsr-btn ghost" disabled={!can('eventos','export')} onClick={exportCSV}>Exportar CSV</button></div></form></Overlay>}
     {dialog?.type==='confirm'&&<Overlay title={dialog.title} eyebrow="CONFIRMAÇÃO" close={close}><p className="gpsr-confirm-copy">{dialog.message}</p><div className="gpsr-modal-actions"><button className="gpsr-btn ghost" type="button" onClick={close}>Cancelar</button><button className={`gpsr-btn ${dialog.danger?'danger':'primary'}`} type="button" disabled={busy} onClick={dialog.confirm}>{busy?'Salvando...':dialog.button}</button></div></Overlay>}
-    {success&&<div className="gpsr-success-mask" role="dialog" aria-modal="true" aria-label="Check-in confirmado"><div className="gpsr-success"><button type="button" className="gpsr-square" aria-label="Fechar" onClick={()=>setSuccess(null)}><FiX/></button><span className="gpsr-success-symbol"><FiCheck/></span><span className="gpsr-eyebrow">CHECK-IN CONFIRMADO</span><h2>{success.name}</h2><p>Chegada registrada às {hhmm(success.arrivedAt)}</p><div className="gpsr-success-buttons">{canWa(success)&&<button type="button" className="gpsr-btn primary" onClick={()=>whatsapp(success)}><FiMessageCircle/> Abrir WhatsApp</button>}<button type="button" className="gpsr-btn ghost" onClick={()=>{setSuccess(null);if(focus){setFocusQuery('');focusRef.current?.focus();}else{setQuery('');searchRef.current?.focus();}}}>Próximo convidado <FiArrowRight/></button></div></div></div>}
+    {success&&<div className="gpsr-success-mask" role="dialog" aria-modal="true" aria-label="Check-in confirmado"><div className="gpsr-success"><button type="button" className="gpsr-square" aria-label="Fechar" onClick={()=>setSuccess(null)}><FiX/></button><span className="gpsr-success-symbol"><FiCheck/></span><span className="gpsr-eyebrow">CHECK-IN CONFIRMADO</span><h2>{success.name}</h2><p>Chegada registrada às {hhmm(success.arrivedAt)}</p><div className="gpsr-success-buttons">{canWa(success)&&<button type="button" className="gpsr-btn primary" onClick={()=>whatsapp(success)}><FiMessageCircle/> WhatsApp</button>}<button type="button" className="gpsr-btn ghost" onClick={()=>{setSuccess(null);if(focus){setFocusQuery('');focusRef.current?.focus();}else{setQuery('');searchRef.current?.focus();}}}>Próximo convidado <FiArrowRight/></button></div></div></div>}
     {focus&&<div className="gpsr-focus" role="dialog" aria-modal="true" aria-label="Check-in em tela cheia"><header className="gpsr-focus-head"><span>GRUPO GPS · RECEPÇÃO</span><div className="gpsr-focus-actions"><button className="gpsr-btn ghost gpsr-fullscreen-toggle" type="button" onClick={toggleFullscreenInFocus} aria-label={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'} title={isFullscreen?'Sair da tela cheia':'Ativar tela cheia'}>{isFullscreen?<FiMinimize2/>:<FiMaximize2/>}<span className="gpsr-focus-fullscreen-label">{isFullscreen?'Sair do F11':'Tela cheia'}</span></button><button className="gpsr-btn ghost gpsr-focus-close" type="button" onClick={closeFocus}>Fechar <FiX/></button></div></header><div className="gpsr-focus-inner">{fullscreenTip&&<p className="gpsr-fullscreen-tip" role="status"><FiInfo/>{fullscreenTip}</p>}<span className="gpsr-eyebrow">CHECK-IN EXPRESSO</span><h2>Localize um convidado.</h2><div className="gpsr-search gpsr-focus-search"><FiSearch/><input ref={focusRef} autoFocus value={focusQuery} onChange={e=>setFocusQuery(e.target.value)} placeholder="Nome, empresa ou gerente..."/></div><p>{focused.length} resultados exibidos</p><div className="gpsr-focus-results">{focused.map(g=><article key={g.id}>{avatar(g)}<div className="gpsr-person-details"><strong>{g.name}</strong><small>{g.clientGroup||g.detail||'Grupo GPS'}</small></div><button type="button" className={`gpsr-check ${g.arrivedAt?'done':''}`} onClick={()=>checkin(g)} disabled={busy||!can('eventos','checkin')}>{g.arrivedAt?'Desfazer':'Confirmar'}</button></article>)}{!focused.length&&<div className="gpsr-empty">Nenhum convidado encontrado.</div>}</div></div></div>}
     {toast&&<div className="gpsr-toast" role="status"><FiCheckCircle/><span>{toast}</span><button aria-label="Fechar aviso" type="button" onClick={()=>setToast('')}><FiX/></button></div>}
   </div>;

@@ -10,10 +10,11 @@ export function CobrancaAuditoriaNC({auditoria,fechar}){
  const [copiado,setCopiado]=useState('');
  const [canalEmail,setCanalEmail]=useState('');
  const [outlookAtivo,setOutlookAtivo]=useState(false);
- const modoEmail=canalEmail||(outlookAtivo?'outlook-web':'outlook');
+ const [central,setCentral]=useState(false);
+ const modoEmail=central?'outlook-web':canalEmail||(outlookAtivo?'outlook-web':'outlook');
  useEffect(()=>{
    const cancelar=new AbortController();
-   api.get('/regulatorio/outlook-web',{signal:cancelar.signal}).then(({data})=>setOutlookAtivo(Boolean(data.ativo))).catch(()=>{});
+   api.get('/regulatorio/outlook-web',{signal:cancelar.signal}).then(({data})=>{setOutlookAtivo(Boolean(data.ativo));setCentral(Boolean(data.central));}).catch(()=>{});
    return ()=>cancelar.abort();
  },[]);
  const pendentes=auditoria.itens.filter(nc=>nc.presente&&nc.estado!=='Tratada').length;
@@ -71,7 +72,7 @@ export function CobrancaAuditoriaNC({auditoria,fechar}){
        <label>E-mail<input type="email" name="email" maxLength={254}/></label>
        <label>Como enviar o e-mail<select value={modoEmail} onChange={e=>setCanalEmail(e.target.value)}>
          {outlookAtivo&&<option value="outlook-web">Enviar pelo painel</option>}
-         <option value="outlook">Abrir no Outlook para revisar</option>
+         {!central&&<option value="outlook">Abrir no Outlook para revisar</option>}
          {!outlookAtivo&&<option value="smtp">Enviar pelo painel</option>}
        </select></label>
        <label>WhatsApp com DDI e DDD<input type="tel" name="whatsapp" placeholder="+55 11 99999-9999" maxLength={30}/></label>
