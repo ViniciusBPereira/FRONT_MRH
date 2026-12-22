@@ -30,7 +30,12 @@ export default function Config(){
     if(digitos.length<12&&!c.telefone.trim().startsWith('+')){
       avisar('Inclua o DDI antes do DDD. Para o Brasil, use 55 seguido do DDD e do número.');return;
     }
-    if((c.robo||c.renovar)&&!window.confirm('Salvar as alterações? Com o robô ativo, o grupo poderá receber o link automaticamente. Renovar o link invalida o anterior.'))return;
+    if((c.robo||c.avisarGrupo||c.renovar)&&!window.confirm([
+      'Salvar as alterações?',
+      c.avisarGrupo&&'O grupo selecionado receberá um aviso a cada nova ocorrência.',
+      c.robo&&'O robô responderá às mensagens dos líderes com o link.',
+      c.renovar&&'O link anterior será invalidado.'
+    ].filter(Boolean).join('\n')))return;
     esperar(true);
     try{
       const {data}=await api.put(url+'/config',c);
@@ -51,7 +56,10 @@ export default function Config(){
       <label>E-mail<input type="email" required {...campo('email')}/></label>
       <label>WhatsApp com DDI e DDD<input placeholder="55 + DDD + número" type="tel" required {...campo('telefone')}/></label>
     </div>
-    <label>Feriados para o cálculo da CAT · AAAA-MM-DD separados por espaço<input placeholder="2026-12-25 2027-01-01" {...campo('feriados')}/></label>
+    <details><summary>Feriados locais da CAT (opcional)</summary>
+      <p>O painel pula sábados, domingos e as datas informadas ao calcular o próximo dia útil.</p>
+      <label>Datas em AAAA-MM-DD, separadas por espaço<input placeholder="2026-12-25 2027-01-01" {...campo('feriados')}/></label>
+    </details>
     <h2>Formulário da liderança</h2>
     <label className="st-check"><input type="checkbox" {...campo('ativo',true)}/>Receber comunicações e notificar o responsável</label>
     {c.link&&<><Copiar url={c.link}/><label className="st-check"><input type="checkbox" {...campo('renovar',true)}/>Gerar outro link e invalidar o atual ao salvar</label></>}
@@ -62,6 +70,8 @@ export default function Config(){
     <button type="button" className="button" disabled={busy||carregando} onClick={()=>consultar()}>{carregando?'Consultando grupos…':'Atualizar grupos'}</button>
     {erroGrupos?<p role="alert">{erroGrupos}</p>:!carregando&&!grupos.length&&<p>Nenhum grupo encontrado. Inclua o número da plataforma no grupo de líderes e clique em Atualizar grupos.</p>}
     <label className="st-check"><input type="checkbox" disabled={!c.robo&&(!c.grupo||!c.ativo)} {...campo('robo',true)}/>Responder às mensagens dos líderes com o link</label>
+    <label className="st-check"><input type="checkbox" disabled={!c.avisarGrupo&&(!c.grupo||!c.ativo)} {...campo('avisarGrupo',true)}/>Avisar o grupo a cada nova ocorrência</label>
+    <p>O grupo receberá um aviso com o link do formulário, sem nomes, contrato, protocolo ou dados de saúde. Os alertas privados continuam separados.</p>
     {!c.grupo&&<p>Você pode salvar o formulário e receber avisos privados sem selecionar um grupo.</p>}
     <p>Qualquer pessoa com o link poderá se cadastrar e registrar uma ocorrência. Mantenha o grupo restrito às lideranças.</p>
     <div className="st-row"><button className="button primary" disabled={busy}>Salvar configuração</button>

@@ -70,9 +70,9 @@ export default function Painel(){
         <tbody>{linhas.map(c=><tr key={c.id} onClick={()=>setP({caso:c.id})}><td><button className="button" onClick={e=>{e.stopPropagation();setP({caso:c.id});}}>#{c.protocolo} →</button><small>{data(c.ocorrido)}</small></td>
         <td><strong>{c.colaborador}</strong><small>{c.cliente} · CR {c.cr}</small></td><td><span className="st-pill">{c.etapa}</span><small>{c.tipo||'A classificar'} · {c.responsavel||'Sem responsável'}</small></td>
         <td className={/atraso|imediata/.test(c.prazo)?'st-error':''}>{c.prazo}{horas(c.criado,c.ocorrido)>1&&<small>Registro após 1 h</small>}</td>
-        <td>E-mail · {c.alertas?.email}<small>WhatsApp · {c.alertas?.whatsapp}</small></td></tr>)}</tbody></table></div>
+        <td>E-mail · {c.alertas?.email}<small>WhatsApp · {c.alertas?.whatsapp}</small>{c.alertas?.grupo&&<small>Grupo · {c.alertas.grupo}</small>}</td></tr>)}</tbody></table></div>
         {!linhas.length&&<p className="st-empty">{todos.length?'Nenhuma ocorrência atende aos filtros.':'Nenhuma ocorrência registrada. Configure o responsável e o link da liderança para começar.'}</p>}
-        <p>Horários de Brasília. A previsão da CAT considera fins de semana e feriados cadastrados. Em caso de óbito, a comunicação é imediata. O painel acompanha o processo interno e não emite a CAT.</p>
+
       </section></>}
   </div>;
 }

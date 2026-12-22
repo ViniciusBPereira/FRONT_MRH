@@ -46,7 +46,7 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
         'Atendimento':d.atendimento,'Situação inicial':d.saude,'Observação':d.observacao,'Testemunhas':d.testemunhas,'Óbito':d.obito,'Motivo da ausência de foto':d.semFoto}).filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </section>
       <section className="st-card"><h2>Alertas ao SSMA</h2>
-        {c.alertas.map(a=><div key={a.canal}><strong>{a.canal==='email'?'E-mail':'WhatsApp'} · {a.estado}</strong>
+        {c.alertas.map(a=><div key={a.canal}><strong>{a.canal==='email'?'E-mail':a.canal==='grupo'?'Grupo de líderes':'WhatsApp privado'} · {a.estado}</strong>
           <p>{a.detalhe||'Acompanhe a conexão da conta.'} · {data(a.atualizado)}</p>
           {editar&&a.estado==='Revisar'&&<button className="button" disabled={busy} onClick={()=>window.confirm('Já conferiu que não foi enviado? Repetir pode duplicar a mensagem.')&&executar(()=>api.post(url+'/reenviar',{canal:a.canal}))}>Solicitar novo envio</button>}</div>)}
         <button className="button" disabled={busy} onClick={()=>abrir(true).catch(e=>avisar(messageOf(e)))}>Atualizar alertas</button>
