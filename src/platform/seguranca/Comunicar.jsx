@@ -1,0 +1,95 @@
+import {useState} from 'react';
+import {FiShield,FiCheckCircle} from 'react-icons/fi';
+import {api,messageOf} from '../../services/api';
+import './ssma.css';
+
+const base='/ssma-publico';
+const saudes=['Em atendimento','Liberado','Com restrição','Afastado','Retorno','Sem atendimento médico','A confirmar'];
+const chave=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
+export function Escolha({label,opcoes,...props}){
+  return <label>{label}<select required {...props}><option value="">Selecione</option>{opcoes.map(o=><option key={o}>{o}</option>)}</select></label>;
+}
+export function Copiar({url}){
+  const [aviso,set]=useState('');
+  return <div className="st-link"><input readOnly value={url} aria-label="Link" onFocus={e=>e.target.select()}/><button type="button" className="button" onClick={async()=>{
+    try{await navigator.clipboard.writeText(url);set('Copiado');}catch{set('Selecione e copie o link');}
+  }}>{aviso||'Copiar link'}</button></div>;
+}
+export default function Comunicar(){
+  const token=location.hash.slice(1),acompanhamento=location.pathname==='/acompanhar-acidente';
+  const [passo,mudar]=useState(0),[lider,setLider]=useState(''),[fim,setFim]=useState('');
+  const [pedido]=useState(()=>crypto.randomUUID()),[acesso]=useState(chave);
+  const [erro,setErro]=useState(''),[ocupado,setOcupado]=useState(false),[trajeto,local]=useState(false),[foto,setFoto]=useState(false);
+  const titulos=['Cadastro rápido','Identificação','Ocorrência','Acidente e atendimento'];
+  async function enviar(e){
+    e.preventDefault();
+    if(ocupado)return;
+    const form=e.currentTarget,body=new FormData(form);
+    setOcupado(true);setErro('');
+    try{
+      const config={headers:{'X-SSMA-Link':token},timeout:60000};
+      if(acompanhamento){
+        await api.post(base+'/saude',{acesso:token,...Object.fromEntries(body)});
+        setFim('Atualização recebida');
+      }else if(passo===0){
+        const {data}=await api.post(base+'/cadastro',{nome:body.get('nome'),telefone:body.get('telefone')},config);
+        setLider(data.id);mudar(1);
+      }else if(passo<3)mudar(passo+1);
+      else{
+        body.set('pedido',pedido);body.set('acesso',acesso);body.set('liderId',lider);
+        if(!foto)body.delete('arquivo');
+        const {data}=await api.post(base+'/comunicar',body,config);
+        setFim('Comunicação #'+data.protocolo+' registrada');
+      }
+      window.scrollTo(0,0);
+    }catch(ex){setErro(messageOf(ex));}finally{setOcupado(false);}
+  }
+  const campo=(nome,label,props={})=><label>{label}<input name={nome} required maxLength={160} {...props}/></label>;
+  const saude=<Escolha name="saude" label="Situação atual do colaborador" opcoes={saudes}/>;
+  return <main className="st st-public"><section className="st-card">
+    <header><FiShield/> Segurança do Trabalho</header>
+    {fim?<div className="st-done"><FiCheckCircle/><h1>{fim}</h1>{!acompanhamento&&<>
+      <p>Guarde o protocolo. Para atualizar a situação do colaborador, salve este link privado. Não o compartilhe no grupo.</p>
+      <Copiar url={location.origin+'/acompanhar-acidente#'+acesso}/>
+      <a href={'/acompanhar-acidente#'+acesso}>Atualizar acompanhamento</a>
+    </>}</div>:<>
+    <h1>{acompanhamento?'Acompanhamento de saúde':'Comunicar acidente'}</h1>
+    <p>{acompanhamento?'Informe a situação atual ao SSMA.':'Priorize o atendimento ao colaborador. Depois, comunique o ocorrido ao SSMA. Não envie fotos ou dados de saúde pelo grupo.'}</p>
+    {!acompanhamento&&<><progress max="4" value={passo+1}/><h2>{passo+1} de 4 · {titulos[passo]}</h2></>}
+    <form onSubmit={enviar}>
+      {acompanhamento?<>{saude}<label>Observação<textarea name="nota" required maxLength={800}/></label></>:<>
+        <fieldset hidden={passo!==0} disabled={passo!==0}>
+          {campo('nome','Seu nome completo',{autoComplete:'name',minLength:3})}
+          {campo('telefone','Telefone com DDD',{type:'tel',autoComplete:'tel',maxLength:20})}
+          <p>Esse cadastro identifica quem comunica a ocorrência. O painel de acidentes é restrito ao SSMA.</p>
+        </fieldset>
+        <fieldset hidden={passo!==1} disabled={passo<1}>
+          {campo('colaborador','Nome do colaborador')}{campo('matricula','Matrícula',{maxLength:40})}
+          {campo('cliente','Cliente')}{campo('cr','CR do contrato',{maxLength:40})}
+        </fieldset>
+        <fieldset hidden={passo!==2} disabled={passo<2}>
+          {campo('ocorrido','Data e hora do acidente (Brasília)',{type:'datetime-local'})}
+          {campo('inicio','Início da jornada',{type:'time'})}
+          <Escolha name="local" label="Onde aconteceu?" opcoes={['Na unidade','No trajeto','Outro local']} onChange={e=>local(e.target.value==='No trajeto')}/>
+          {campo('ponto',trajeto?'Rua e referência':'Ponto exato da ocorrência',{maxLength:400})}
+          {trajeto&&campo('cidade','Cidade',{maxLength:120})}
+        </fieldset>
+        <fieldset hidden={passo!==3} disabled={passo<3}>
+          <label>O que aconteceu?<textarea required name="descricao" maxLength={3000} placeholder="Descreva os fatos, sem atribuir culpa."/></label>
+          {campo('parte','Parte do corpo atingida')}
+          <Escolha name="lado" label="Lado atingido" opcoes={['Direito','Esquerdo','Ambos','Não se aplica','A confirmar']}/>
+          {campo('atendimento','Onde foi atendido?',{placeholder:'Se não houve, informe sem atendimento',maxLength:300})}
+          {saude}
+          {campo('observacao','Observação sobre o atendimento (opcional)',{required:false,maxLength:800})}
+          <Escolha name="obito" label="Houve óbito?" opcoes={['Não','Sim','A confirmar']}/>
+          {campo('testemunhas','Testemunhas e contato',{placeholder:'Se não houve, informe sem testemunhas',maxLength:500})}
+          <label>Foto do local · JPG ou PNG até 8 MB<input type="file" name="arquivo" accept="image/jpeg,image/png" onChange={e=>setFoto(!!e.target.files.length)}/></label>
+          {!foto&&campo('semFoto','Se não houver foto, informe o motivo',{maxLength:300})}
+        </fieldset>
+      </>}
+      {erro&&<p className="st-error" role="alert">{erro}</p>}
+      <div className="st-row">{!acompanhamento&&passo>0&&<button className="button" disabled={ocupado} type="button" onClick={()=>{mudar(passo-1);setErro('');}}>Voltar</button>}
+      <button className="button primary" disabled={ocupado}>{ocupado?'Aguarde…':acompanhamento?'Atualizar SSMA':passo===3?'Comunicar ao SSMA':'Continuar'}</button></div>
+    </form></>}
+  </section></main>;
+}

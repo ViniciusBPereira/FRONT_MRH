@@ -18,7 +18,7 @@ export function AuthProvider({children}){
   },[refresh]);
   async function login(email,senha){const {data}=await api.post('/auth/login',{email,senha});sessionStorage.setItem('platform.token',data.token);setUser(data.usuario);setError('');}
   async function logout(){try{await api.post('/auth/logout');}finally{sessionStorage.removeItem('platform.token');setUser(null);}}
-  const can=(app,feature='view')=>user?.role==='admin' || Boolean(user?.permissions?.[app]?.includes('view') && user?.permissions?.[app]?.includes(feature));
+  const can=(app,feature='view')=>(app!=='seguranca'&&user?.role==='admin') || Boolean(user?.permissions?.[app]?.includes('view') && user?.permissions?.[app]?.includes(feature));
   return <Context.Provider value={{user,loading,error,login,logout,refresh,can}}>{children}</Context.Provider>;
 }
 export const useAuth=()=>useContext(Context);

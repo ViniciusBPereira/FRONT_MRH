@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { FiActivity, FiLayers, FiShield, FiEye, FiEyeOff } from 'react-icons/fi';
 import { useAuth } from './Auth';
 import { api, messageOf } from '../services/api';
 export default function Login(){
   const {user,login}=useAuth();const [register,setRegister]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[success,setSuccess]=useState(''),[visible,setVisible]=useState(false);
-  if(user)return <Navigate to="/" replace/>;
+  const caso=useLocation().state?.caso;
+  if(user)return <Navigate to={/^[0-9a-f-]{36}$/.test(caso)?"/seguranca?caso="+caso:"/"} replace/>;
   async function submit(e){e.preventDefault();setError('');setSuccess('');setBusy(true);const values=Object.fromEntries(new FormData(e.currentTarget));
     try{if(register){const {data}=await api.post('/auth/register',values);setSuccess(data.mensagem);}else await login(values.email,values.senha);}
     catch(err){setError(messageOf(err));}finally{setBusy(false);}
