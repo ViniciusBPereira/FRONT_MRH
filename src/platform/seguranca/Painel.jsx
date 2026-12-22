@@ -1,3 +1,4 @@
+import Relatorio from './Relatorio';
 import {useCallback,useEffect,useState} from 'react';
 import {useSearchParams} from 'react-router-dom';
 import {FiRefreshCw,FiSettings} from 'react-icons/fi';
@@ -66,11 +67,11 @@ export default function Painel(){
         <div className="st-grid"><input type="search" placeholder="Protocolo, colaborador, cliente ou CR" aria-label="Buscar acidente" value={busca} onChange={e=>buscar(e.target.value)}/>
           <select aria-label="Etapa" value={etapa} onChange={e=>filtrar(e.target.value)}><option value="">Todas as etapas</option>{fluxo.etapas.map(e=><option key={e}>{e}</option>)}</select>
           <select aria-label="Tipo" value={tipo} onChange={e=>classificar(e.target.value)}><option value="">Todas as classificações</option>{fluxo.tipos.map(e=><option key={e}>{e}</option>)}</select></div>
-        <div className="st-table"><table><thead><tr><th>Ocorrência</th><th>Colaborador e contrato</th><th>Etapa e responsável</th><th>Próximo prazo</th><th>Alertas ao SSMA</th></tr></thead>
+        <div className="st-table"><table><thead><tr><th>Ocorrência</th><th>Colaborador e contrato</th><th>Etapa e responsável</th><th>Próximo prazo</th><th>Alertas ao SSMA</th><th>Relatório</th></tr></thead>
         <tbody>{linhas.map(c=><tr key={c.id} onClick={()=>setP({caso:c.id})}><td><button className="button" onClick={e=>{e.stopPropagation();setP({caso:c.id});}}>#{c.protocolo} →</button><small>{data(c.ocorrido)}</small></td>
         <td><strong>{c.colaborador}</strong><small>{c.cliente} · CR {c.cr}</small></td><td><span className="st-pill">{c.etapa}</span><small>{c.tipo||'A classificar'} · {c.responsavel||'Sem responsável'}</small></td>
         <td className={/atraso|imediata/.test(c.prazo)?'st-error':''}>{c.prazo}{horas(c.criado,c.ocorrido)>1&&<small>Registro após 1 h</small>}</td>
-        <td>E-mail · {c.alertas?.email}{c.alertas?.grupo&&<small>Grupo · {c.alertas.grupo}</small>}</td></tr>)}</tbody></table></div>
+        <td>E-mail · {c.alertas?.email}{c.alertas?.grupo&&<small>Grupo · {c.alertas.grupo}</small>}</td><td><Relatorio caso={c} compacto/></td></tr>)}</tbody></table></div>
         {!linhas.length&&<p className="st-empty">{todos.length?'Nenhuma ocorrência atende aos filtros.':'Nenhuma ocorrência registrada. Configure o responsável e o link da liderança para começar.'}</p>}
 
       </section></>}

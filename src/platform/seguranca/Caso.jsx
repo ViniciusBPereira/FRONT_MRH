@@ -1,3 +1,4 @@
+import Relatorio from './Relatorio';
 import {useEffect,useState} from 'react';
 import {api,messageOf} from '../../services/api';
 import {Escolha} from './Comunicar';
@@ -16,6 +17,24 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
     if(carregado&&window.location.hash==='#tratativa')
       document.getElementById('tratativa')?.focus();
   },[carregado,id]);
+  const emEnvio=c?.alertas.some(a=>['Pendente','Em envio'].includes(a.estado));
+  useEffect(()=>{
+    if(!emEnvio)return;
+    const controller=new AbortController();
+    let consultando=false;
+    const timer=setInterval(async()=>{
+      if(consultando||document.hidden)return;
+      consultando=true;
+      try{
+        const {data:alertas}=await api.get(url+'/alertas',{signal:controller.signal});
+        if(controller.signal.aborted)return;
+        set(atual=>atual?.id===id?{...atual,alertas}:atual);
+        if(!alertas.some(a=>['Pendente','Em envio'].includes(a.estado)))atualizar();
+      }catch{ /* A próxima consulta mantém o formulário em edição. */ }
+      finally{consultando=false;}
+    },5000);
+    return ()=>{controller.abort();clearInterval(timer);};
+  },[emEnvio,id,url,atualizar]);
   function campo(k){return {value:f[k]||'',onChange:e=>form({...f,[k]:e.target.value})};}
   function marcar(k,item){
     return {checked:f[k].includes(item),onChange:e=>{
@@ -40,7 +59,7 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
   if(!c)return <><button className="button" onClick={voltar}>Voltar</button><p>{msg||'Carregando…'}</p></>;
   const d=c.dados;
   return <>
-    <div className="st-row"><button className="button" onClick={voltar}>← Todas as ocorrências</button><strong>Protocolo #{c.protocolo}</strong><span className="st-pill">{c.etapa}</span></div>
+    <div className="st-row"><button className="button" onClick={voltar}>← Todas as ocorrências</button><strong>Protocolo #{c.protocolo}</strong><span className="st-pill">{c.etapa}</span><Relatorio caso={c}/></div>
     {msg&&<p className="st-notice" role="status">{msg}</p>}
     <div className="st-columns"><div>
       <section className="st-card"><span className="eyebrow">Relato da liderança</span>
@@ -54,7 +73,7 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
         {c.alertas.filter(a=>a.canal!=='whatsapp').map(a=><div key={a.canal}><strong>{a.canal==='email'?(d.gerente?'Gerente · '+d.gerente:'E-mail anterior'):'Grupo'} · {a.estado}</strong>
           <p>{a.detalhe||'Acompanhe a conexão da conta.'} · {data(a.atualizado)}</p>
           {editar&&a.estado==='Revisar'&&<button className="button" disabled={busy} onClick={()=>window.confirm('Já conferiu que não foi enviado? Repetir pode duplicar a mensagem.')&&executar(()=>api.post(url+'/reenviar',{canal:a.canal}))}>Solicitar novo envio</button>}</div>)}
-        <button className="button" disabled={busy} onClick={()=>abrir(true).catch(e=>avisar(messageOf(e)))}>Atualizar alertas</button>
+        <button className="button" disabled={busy} onClick={()=>abrir(true).catch(e=>avisar(messageOf(e)))}>Consultar status</button>
       </section>
       <section className="st-card"><h2>Fotos e documentos</h2>
         {c.anexos.map(a=><p key={a.id}><button className="button" onClick={()=>baixar(a)}>↓ {a.tipo} · {data(a.criado)}</button></p>)}
