@@ -39,7 +39,7 @@ export default function Painel(){
   useEffect(()=>{carregar();const timer=setInterval(carregar,30000);return()=>clearInterval(timer);},[carregar]);
   if(!fluxo)return <p>{erro||'Carregando ocorrências…'}</p>;
   const feriados=fluxo.feriados.split(/[,\s]+/);
-  const todos=fluxo.casos.map(c=>({...c,prazo:prazo(c,feriados),alerta:Object.values(c.alertas||{}).some(a=>a!=='Confirmado')}));
+  const todos=fluxo.casos.map(c=>({...c,prazo:prazo(c,feriados),alerta:Object.values(c.alertas||{}).some(a=>!['Confirmado','Desativado'].includes(a))}));
   const linhas=todos.filter(c=>(!etapa||c.etapa===etapa)&&(!tipo||c.tipo===tipo)&&
     (!prioridade||(prioridade==='alertas'?c.alerta:prioridade==='abertos'?!c.encerrado:/atraso|imediata/.test(c.prazo)))&&
     [c.protocolo,c.colaborador,c.cliente,c.cr,c.responsavel].join(' ').toLowerCase().includes(busca.toLowerCase().trim()));
@@ -70,7 +70,7 @@ export default function Painel(){
         <tbody>{linhas.map(c=><tr key={c.id} onClick={()=>setP({caso:c.id})}><td><button className="button" onClick={e=>{e.stopPropagation();setP({caso:c.id});}}>#{c.protocolo} →</button><small>{data(c.ocorrido)}</small></td>
         <td><strong>{c.colaborador}</strong><small>{c.cliente} · CR {c.cr}</small></td><td><span className="st-pill">{c.etapa}</span><small>{c.tipo||'A classificar'} · {c.responsavel||'Sem responsável'}</small></td>
         <td className={/atraso|imediata/.test(c.prazo)?'st-error':''}>{c.prazo}{horas(c.criado,c.ocorrido)>1&&<small>Registro após 1 h</small>}</td>
-        <td>E-mail · {c.alertas?.email}<small>WhatsApp · {c.alertas?.whatsapp}</small>{c.alertas?.grupo&&<small>Grupo · {c.alertas.grupo}</small>}</td></tr>)}</tbody></table></div>
+        <td>E-mail · {c.alertas?.email}{c.alertas?.grupo&&<small>Grupo · {c.alertas.grupo}</small>}</td></tr>)}</tbody></table></div>
         {!linhas.length&&<p className="st-empty">{todos.length?'Nenhuma ocorrência atende aos filtros.':'Nenhuma ocorrência registrada. Configure o responsável e o link da liderança para começar.'}</p>}
 
       </section></>}

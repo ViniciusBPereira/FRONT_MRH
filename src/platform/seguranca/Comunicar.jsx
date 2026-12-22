@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {FiShield,FiCheckCircle} from 'react-icons/fi';
 import {api,messageOf} from '../../services/api';
 import './ssma.css';
@@ -14,6 +14,35 @@ export function Copiar({url}){
   return <div className="st-link"><input readOnly value={url} aria-label="Link" onFocus={e=>e.target.select()}/><button type="button" className="button" onClick={async()=>{
     try{await navigator.clipboard.writeText(url);set('Copiado');}catch{set('Selecione e copie o link');}
   }}>{aviso||'Copiar link'}</button></div>;
+}
+function Contrato({token}){
+  const [q,buscar]=useState(''),[cr,escolher]=useState(''),[itens,listar]=useState([]),[info,avisar]=useState('');
+  useEffect(()=>{
+    if(!q.trim()||cr)return;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      try{
+        const {data}=await api.get(base+'/crs',{params:{q:q.trim()},headers:{'X-SSMA-Link':token},signal:controller.signal});
+        if(controller.signal.aborted)return;
+        listar(data.crs);
+        avisar(data.crs.length?'Selecione o CR na lista.':'Nenhum CR encontrado. Confira o código ou avise o SSMA.');
+      }catch(e){if(!controller.signal.aborted)avisar(messageOf(e));}
+    },350);
+    return ()=>{clearTimeout(timer);controller.abort();};
+  },[q,cr,token]);
+  return <div>
+    <label>Pesquisar CR do contrato
+      <input type="search" autoComplete="off" placeholder="Digite parte do código" value={q} maxLength={40} required
+        onChange={e=>{buscar(e.target.value);escolher('');listar([]);avisar(e.target.value.trim()?'Pesquisando…':'');}}/>
+    </label>
+    <small role="status">{info}</small>
+    <label>CR selecionado
+      <select name="cr" required value={cr} onChange={e=>{escolher(e.target.value);avisar('');}}>
+        <option value="">Selecione o contrato</option>
+        {itens.map(item=><option key={item} value={item}>{item}</option>)}
+      </select>
+    </label>
+  </div>;
 }
 export default function Comunicar(){
   const token=location.hash.slice(1),acompanhamento=location.pathname==='/acompanhar-acidente';
@@ -65,7 +94,7 @@ export default function Comunicar(){
         </fieldset>
         <fieldset hidden={passo!==1} disabled={passo<1}>
           {campo('colaborador','Nome do colaborador')}{campo('matricula','Matrícula',{maxLength:40})}
-          {campo('cliente','Cliente')}{campo('cr','CR do contrato',{maxLength:40})}
+          {campo('cliente','Cliente')}<Contrato token={token}/>
         </fieldset>
         <fieldset hidden={passo!==2} disabled={passo<2}>
           {campo('ocorrido','Data e hora do acidente (Brasília)',{type:'datetime-local'})}

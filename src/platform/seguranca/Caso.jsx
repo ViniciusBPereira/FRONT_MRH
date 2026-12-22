@@ -11,6 +11,11 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
     if(!preservar)form({saude:d.dados.saude,aplicaveis:[],concluidas:[],...d.tratamento,etapa:d.etapa,revisao:d.revisao});
   }
   useEffect(()=>{abrir().catch(e=>avisar(messageOf(e)));},[id]);
+  const carregado=Boolean(c);
+  useEffect(()=>{
+    if(carregado&&window.location.hash==='#tratativa')
+      document.getElementById('tratativa')?.focus();
+  },[carregado,id]);
   function campo(k){return {value:f[k]||'',onChange:e=>form({...f,[k]:e.target.value})};}
   function marcar(k,item){
     return {checked:f[k].includes(item),onChange:e=>{
@@ -46,7 +51,7 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
         'Atendimento':d.atendimento,'Situação inicial':d.saude,'Observação':d.observacao,'Testemunhas':d.testemunhas,'Óbito':d.obito,'Motivo da ausência de foto':d.semFoto}).filter(([,v])=>v).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
       </section>
       <section className="st-card"><h2>Alertas ao SSMA</h2>
-        {c.alertas.map(a=><div key={a.canal}><strong>{a.canal==='email'?'E-mail':a.canal==='grupo'?'Grupo de líderes':'WhatsApp privado'} · {a.estado}</strong>
+        {c.alertas.filter(a=>a.canal!=='whatsapp').map(a=><div key={a.canal}><strong>{a.canal==='email'?(d.gerente?'Gerente · '+d.gerente:'E-mail anterior'):'Grupo'} · {a.estado}</strong>
           <p>{a.detalhe||'Acompanhe a conexão da conta.'} · {data(a.atualizado)}</p>
           {editar&&a.estado==='Revisar'&&<button className="button" disabled={busy} onClick={()=>window.confirm('Já conferiu que não foi enviado? Repetir pode duplicar a mensagem.')&&executar(()=>api.post(url+'/reenviar',{canal:a.canal}))}>Solicitar novo envio</button>}</div>)}
         <button className="button" disabled={busy} onClick={()=>abrir(true).catch(e=>avisar(messageOf(e)))}>Atualizar alertas</button>
@@ -61,7 +66,7 @@ export default function Caso({id,fluxo,voltar,editar,atualizar}){
       </section>
     </div><div>
       <form className="st-card" onSubmit={e=>{e.preventDefault();executar(()=>api.put(url,f),false);}}>
-        <h2>Tratativa do SSMA</h2>
+        <h2 id="tratativa" tabIndex={-1} style={{scrollMarginTop:100}}>Tratativa do SSMA</h2>
         <fieldset disabled={!editar||busy}>
           <label>Responsável pela análise<input {...campo('responsavel')}/></label>
           <Escolha label="Etapa" opcoes={fluxo.etapas} {...campo('etapa')}/>
