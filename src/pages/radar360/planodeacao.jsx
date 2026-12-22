@@ -1,3 +1,4 @@
+import {tokenAtual} from '../../services/sessao.js';
 import React, { useEffect, useMemo, useState } from "react";
 import { api } from "../../services/api";
 import "./planodeacao.css";
@@ -14,7 +15,7 @@ export default function ActionPlan({
   ============================================================ */
 
   const authHeader = () => ({
-    Authorization: `Bearer ${sessionStorage.getItem("platform.token") || ""}`,
+    Authorization: `Bearer ${tokenAtual() || ""}`,
   });
 
   /* ============================================================

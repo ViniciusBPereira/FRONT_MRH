@@ -1,3 +1,4 @@
+import {tokenAtual} from '../../services/sessao.js';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../services/api";
 import "./acompanhamento.css";
@@ -37,7 +38,7 @@ const INDICATORS = [
 ];
 
 function authConfig() {
-  const token = sessionStorage.getItem("platform.token");
+  const token = tokenAtual();
   return token ? { headers: { Authorization: `Bearer ${token}` } } : {};
 }
 

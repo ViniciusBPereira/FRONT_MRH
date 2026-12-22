@@ -1,3 +1,4 @@
+import {tokenAtual} from '../../services/sessao.js';
 import React, {
   useEffect,
   useMemo,
@@ -16,7 +17,7 @@ export default function AcaoPontual({
   // ============================================================
 
   const authHeader = () => ({
-    Authorization: `Bearer ${sessionStorage.getItem("platform.token")}`,
+    Authorization: `Bearer ${tokenAtual()}`,
   });
 
   // ============================================================

@@ -46,3 +46,9 @@
 .st-public .button.primary{flex:1;background:#087770;color:white;border-color:#087770;min-height:48px}
 .st-done{margin-top:20px}
 @media(max-width:830px){.st-columns{grid-template-columns:100%}.st-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.st-stats>div{padding:12px}.st-task{font-size:12px;grid-template-columns:1fr 60px 68px}.st-stats strong{font-size:22px}}
+
+.st .st-cr label{margin-bottom:6px}
+.st-cr [role=listbox]{margin:4px 0;padding:0;list-style:none;border:1px solid #bbcede;border-radius:8px;background:white;max-height:210px;overflow:auto}
+.st-cr [role=option]{padding:11px 12px;cursor:pointer;font-weight:600}
+.st-cr [role=option]:hover,.st-cr [aria-selected=true]{background:#def5f2;color:#075b56}
+.st-cr small{display:block;margin:5px 0 12px;color:#425675}

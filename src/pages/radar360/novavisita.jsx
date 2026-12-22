@@ -1,3 +1,4 @@
+import {tokenAtual} from '../../services/sessao.js';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../services/api";
 import "./novavisita.css";
@@ -195,7 +196,7 @@ export default function NovaVisita({
   // ============================================================
 
   const authHeader = () => ({
-    Authorization: `Bearer ${sessionStorage.getItem("platform.token")}`,
+    Authorization: `Bearer ${tokenAtual()}`,
   });
 
   // ============================================================

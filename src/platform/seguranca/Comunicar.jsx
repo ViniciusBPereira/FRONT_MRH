@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {FiShield,FiCheckCircle} from 'react-icons/fi';
 import {api,messageOf} from '../../services/api';
 import './ssma.css';
@@ -17,6 +17,13 @@ export function Copiar({url}){
 }
 function Contrato({token}){
   const [q,buscar]=useState(''),[cr,escolher]=useState(''),[itens,listar]=useState([]),[info,avisar]=useState('');
+  const [aberto,abrir]=useState(false),[indice,marcar]=useState(-1);
+  const campo=useRef(null);
+  const visivel=aberto&&itens.length>0;
+  function selecionar(item){
+    buscar(item);escolher(item);listar([]);abrir(false);marcar(-1);avisar('CR selecionado.');
+    campo.current.setCustomValidity('');
+  }
   useEffect(()=>{
     if(!q.trim()||cr)return;
     const controller=new AbortController();
@@ -24,26 +31,44 @@ function Contrato({token}){
       try{
         const {data}=await api.get(base+'/crs',{params:{q:q.trim()},headers:{'X-SSMA-Link':token},signal:controller.signal});
         if(controller.signal.aborted)return;
+        const exato=data.crs.find(item=>item===q.trim().toUpperCase());
+        if(exato&&data.crs.length===1){selecionar(exato);return;}
         listar(data.crs);
-        avisar(data.crs.length?'Selecione o CR na lista.':'Nenhum CR encontrado. Confira o código ou avise o SSMA.');
+        if(exato)campo.current.setCustomValidity('');
+        avisar(data.crs.length?'Escolha o CR na lista.':'Nenhum CR encontrado. Confira o código ou avise o SSMA.');
       }catch(e){if(!controller.signal.aborted)avisar(messageOf(e));}
-    },350);
+    },300);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[q,cr,token]);
-  return <div>
-    <label>Pesquisar CR do contrato
-      <input type="search" autoComplete="off" placeholder="Digite parte do código" value={q} maxLength={40} required
-        onChange={e=>{buscar(e.target.value);escolher('');listar([]);avisar(e.target.value.trim()?'Pesquisando…':'');}}/>
-    </label>
-    <small role="status">{info}</small>
-    <label>CR selecionado
-      <select name="cr" required value={cr} onChange={e=>{escolher(e.target.value);avisar('');}}>
-        <option value="">Selecione o contrato</option>
-        {itens.map(item=><option key={item} value={item}>{item}</option>)}
-      </select>
-    </label>
+  function digitar(e){
+    const valor=e.target.value;
+    e.target.setCustomValidity(valor?'Escolha um CR cadastrado.':'');
+    buscar(valor);escolher('');listar([]);marcar(-1);abrir(true);avisar(valor.trim()?'Pesquisando…':'');
+  }
+  function navegar(e){
+    if(e.key==='Escape'){abrir(false);marcar(-1);return;}
+    if(!itens.length)return;
+    if(e.key==='Enter'&&visivel&&indice>=0){e.preventDefault();selecionar(itens[indice]);return;}
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return;
+    e.preventDefault();abrir(true);
+    const proximo=e.key==='ArrowDown'?(indice+1)%itens.length:indice<=0?itens.length-1:indice-1;
+    marcar(proximo);
+    requestAnimationFrame(()=>document.getElementById('cr-opcao-'+proximo)?.scrollIntoView({block:'nearest'}));
+  }
+  return <div className="st-cr">
+    <label htmlFor="cr-contrato">CR do contrato</label>
+    <input id="cr-contrato" ref={campo} name="cr" type="text" autoComplete="off" placeholder="Digite o código e escolha o CR"
+      value={q} maxLength={40} required role="combobox" aria-autocomplete="list" aria-expanded={visivel}
+      aria-controls="cr-opcoes" aria-describedby="cr-info" aria-activedescendant={visivel&&indice>=0?'cr-opcao-'+indice:undefined}
+      onChange={digitar} onFocus={()=>abrir(true)} onBlur={()=>abrir(false)} onKeyDown={navegar}/>
+    <ul id="cr-opcoes" role="listbox" aria-label="CRs encontrados" hidden={!visivel}>
+      {itens.map((item,i)=><li key={item} id={'cr-opcao-'+i} role="option" aria-selected={i===indice}
+        onMouseDown={e=>e.preventDefault()} onClick={()=>selecionar(item)}>{item}</li>)}
+    </ul>
+    <small id="cr-info" role="status">{info}</small>
   </div>;
 }
+
 export default function Comunicar(){
   const token=location.hash.slice(1),acompanhamento=location.pathname==='/acompanhar-acidente';
   const [passo,mudar]=useState(0),[lider,setLider]=useState(''),[fim,setFim]=useState('');

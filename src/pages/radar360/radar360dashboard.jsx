@@ -1,3 +1,4 @@
+import {tokenAtual} from '../../services/sessao.js';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
 import "./radar360dashboard.css";
@@ -52,7 +53,7 @@ const TABS = [
 ============================================================ */
 
 function getAuthConfig() {
-  const token = sessionStorage.getItem("platform.token");
+  const token = tokenAtual();
 
   return {
     headers: {
