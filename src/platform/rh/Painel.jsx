@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState} from 'react';
-import {FiBarChart2,FiCheckCircle,FiClock,FiCopy,FiDownload,FiPhone,FiSliders,FiList,FiRefreshCw,FiUsers,FiX} from 'react-icons/fi';
+import {FiBarChart2,FiClipboard,FiBriefcase,FiMessageSquare,FiStar,FiLogOut,FiCheckCircle,FiClock,FiCopy,FiDownload,FiPhone,FiSliders,FiList,FiRefreshCw,FiUsers,FiX} from 'react-icons/fi';
 import {api,messageOf} from '../../services/api';
 import {useAuth} from '../Auth';
 import Importar from './Importar';
@@ -13,28 +13,58 @@ const data=d=>d?new Date(d.length===10?d+'T12:00:00Z':d).toLocaleDateString('pt-
 const hora=d=>new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 const padrao={contato:'',funcao:'',busca:'',de:'',ate:'',cr:'',diretor:'',gerente:'',tempo:'',status:'',pagina:1};
 
-function Modal({titulo,fechar,children}){
+function Modal({titulo,fechar,children,linha}){
   const ref=useRef(null);
   useEffect(()=>{const el=ref.current;el.showModal();return()=>el.close();},[]);
-  return <dialog ref={ref} className="rh-modal" aria-label={titulo} onCancel={fechar}>
-    <div className="rh-between"><h2>{titulo}</h2><button aria-label="Fechar" onClick={fechar}><FiX/></button></div>{children}
+  const d=linha?.dados;
+  const nomes=d?.nome.trim().split(/\s+/);
+  const Icone=titulo==='Entrevista respondida'?FiClipboard:FiPhone;
+  return <dialog ref={ref} className={'rh-modal'+(d?' rh-ficha':'')} aria-label={titulo} onCancel={fechar}>
+    <div className={'rh-between'+(d?' rh-ficha-top':'')}><h2>{d&&<Icone aria-hidden/>}{titulo}</h2><button aria-label="Fechar" onClick={fechar}><FiX/></button></div>
+    {d?<div className="rh-ficha-body">
+      <div className="rh-identity">
+        <span className="rh-monogram" aria-hidden>{(nomes[0][0]+(nomes.length>1?nomes.at(-1)[0]:'')).toUpperCase()}</span>
+        <div><strong>{d.nome}</strong><small>{d.funcao} · CR {d.cr}</small></div>
+        <div className="rh-identifiers"><span>Matrícula <b>{d.matricula}</b></span><span>MRH <b>{linha.mrh}</b></span></div>
+      </div>
+      {children}
+    </div>:children}
   </dialog>;
 }
+
 function Respostas({linha,itens}){
+  const [grupo,exibir]=useState(0);
   const dados=linha.dados;
-  const blocos=[['Trabalho e contrato',['genero','escala','horario','funcao','posto','tipo']],['Experiência',['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura']],['Desligamento',['esclarecido','motivo']],['Opinião e melhorias',['retorno','melhoria','indicacao','comentario']]];
-  return <>
-    <p>Matrícula {linha.dados.matricula} · {linha.dados.posto}</p><div className="rh-summary">Admissão {data(dados.admissao)} · Último dia {data(linha.dia)}
-      <strong>{linha.tempoCasa||'Tempo de casa indisponível'}</strong>
-      <div>{dados.tipo}</div><small>Entrevista recebida em {hora(linha.respondido)}</small>
+  const blocos=[
+    ['Desligamento',FiLogOut,['motivo','esclarecido','tipo','retorno','indicacao']],
+    ['Experiência',FiStar,['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura']],
+    ['Melhorias',FiMessageSquare,['melhoria','comentario']],
+    ['Contrato',FiBriefcase,['genero','escala','horario','funcao','posto']]
+  ];
+  const atuais=blocos[grupo][2].map(id=>itens.find(q=>q.id===id)).filter(Boolean);
+  return <div className="rh-review">
+    <div className="rh-contract">
+      <div><small>Admissão</small><b>{data(dados.admissao)}</b></div>
+      <div><small>Último dia</small><b>{data(linha.dia)}</b></div>
+      <div><small>Tempo de casa</small><b>{linha.tempoCasa||'Não informado'}</b></div>
+      <div><small>Tipo de saída</small><b>{dados.tipo||'Não informado'}</b></div>
     </div>
-    <Exportar ids={[linha.mrh]}/>
-    {blocos.map(([titulo,ids])=><section key={titulo}><h3>{titulo}</h3><dl>
-      {itens.filter(q=>ids.includes(q.id)).map(q=><div key={q.id}><dt>{q.titulo}</dt>
-        <dd>{Array.isArray(q.valor)?q.valor.map(v=><span className="rh-chip" key={v}>{v}</span>):q.valor||'—'}</dd>
-      </div>)}
-    </dl></section>)}
-  </>;
+    <div className="rh-topics" role="group" aria-label="Seções da entrevista">
+      {blocos.map(([nome,Icone],i)=><button key={nome} aria-pressed={grupo===i} onClick={()=>exibir(i)}><Icone aria-hidden/>{nome}</button>)}
+    </div>
+    <dl className="rh-answers" aria-label={blocos[grupo][0]}>
+      {grupo===3&&<div><dt>Posto da MRH</dt><dd>{dados.posto||'Não informado'}</dd></div>}
+      {atuais.map(({id,titulo,valor})=>{
+        const tom=['Bom','Boa','Sim'].includes(valor)?'sim':['Ruim','Não'].includes(valor)?'nao':'';
+        return <div className={'rh-answer '+id} key={id}><dt>{titulo}</dt><dd>
+          {Array.isArray(valor)&&valor.length?valor.map(v=><span className="rh-choice" key={v}>{v}</span>):
+          tom?<span className={'rh-eval '+tom}>{valor}</span>:valor?.length?valor:<small>Sem resposta</small>}
+        </dd></div>;
+      })}
+    </dl>
+    {!atuais.length&&<p>Não há respostas nesta seção.</p>}
+    <div className="rh-between rh-review-foot"><small><FiCheckCircle/> Respondida em {hora(linha.respondido)}</small><Exportar ids={[linha.mrh]}/></div>
+  </div>;
 }
 function Geral({fechar}){
   const [resultado,set]=useState(),[erro,falha]=useState(''),[copiado,copiar]=useState(false);
@@ -72,8 +102,8 @@ function Detalhe({linha,fechar,atualizar}){
     try{await api.delete(url+'/convite',{data:{chave:resultado.link.split('#')[1]}});atualizar();fechar();}
     catch(e){falha(messageOf(e));}
   }
-  return <Modal titulo={respondeu?'Entrevista respondida':'Convite individual'} fechar={fechar}>
-    <h3>{linha.dados.nome}</h3><p>MRH {linha.mrh} · CR {linha.dados.cr} · {linha.dados.funcao}</p>
+  return <Modal titulo={respondeu?'Entrevista respondida':'Convite individual'} fechar={fechar} linha={respondeu?linha:null}>
+    {!respondeu&&<><h3>{linha.dados.nome}</h3><p>MRH {linha.mrh} · CR {linha.dados.cr} · {linha.dados.funcao}</p></>}
     {erro&&<p role="alert">{erro}</p>}
     {!resultado?!erro&&<p>Carregando…</p>:respondeu?<Respostas linha={linha} itens={resultado}/>:<>
         <img className="rh-qr" src={resultado.qr} alt="QR Code para responder à entrevista"/>
@@ -207,7 +237,7 @@ export default function Painel(){
       </section>
       {analise&&podeLer&&(dados.macro?<Indicadores dados={dados.indicadores} macro={dados.macro} detalhar={(k,v)=>{mostrar(false);aplicar({[k]:v,status:''});}}/>:<p>Carregando indicadores…</p>)}
     </>}
-    {modal?.contatar?<Modal titulo="Contato com o colaborador" fechar={()=>{fechar();recarregar();}}><Contato linha={modal.contatar} atualizar={recarregar}/></Modal>:modal==='geral'?<Geral fechar={fechar}/>:modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();selecionar([]);mudar(padrao);recarregar();}}/></Modal>:
+    {modal?.contatar?<Modal linha={modal.contatar} titulo="Contato com o colaborador" fechar={()=>{fechar();recarregar();}}><Contato linha={modal.contatar} atualizar={recarregar}/></Modal>:modal==='geral'?<Geral fechar={fechar}/>:modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();selecionar([]);mudar(padrao);recarregar();}}/></Modal>:
       modal&&<Detalhe linha={modal} fechar={()=>{fechar();recarregar();}} atualizar={recarregar}/>}
   </div>;
 }

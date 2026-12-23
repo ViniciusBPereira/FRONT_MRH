@@ -1,10 +1,20 @@
 import {useState,useEffect} from 'react';
 import {FaWhatsapp} from 'react-icons/fa';
-import {FiSearch} from 'react-icons/fi';
+import {FiCheck,FiCheckCircle,FiXCircle,FiClock,FiSearch} from 'react-icons/fi';
 import {api,messageOf} from '../../services/api';
 
 const hoje=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const exibir=n=>n?'('+n.slice(2,4)+') '+n.slice(4,-4)+'-'+n.slice(-4):'';
+
+function Registro({dia,registrado}){
+  const timeZone='America/Sao_Paulo';
+  const quando=registrado&&new Date(registrado);
+  const mesmoDia=quando&&quando.toLocaleDateString('sv-SE',{timeZone})===dia;
+  return <>
+    <time dateTime={dia}>{dia.split('-').reverse().join('/')}{mesmoDia&&' · '+quando.toLocaleTimeString('pt-BR',{timeZone,timeStyle:'short'})}</time>
+    {quando&&!mesmoDia&&<small>Registrado em {quando.toLocaleString('pt-BR',{timeZone,dateStyle:'short',timeStyle:'short'})}</small>}
+  </>;
+}
 
 export async function convidar(linha,telefone){
   const janela=window.open('about:blank','_blank');
@@ -65,24 +75,51 @@ export default function Contato({linha,atualizar}){
     }catch(e){falha(e.response?messageOf(e):e.message);}
     finally{esperar('');}
   }
+  const convite=linha.status==='Pendente';
   return <>
-    <h3>{linha.dados.nome}</h3><p>Matrícula {linha.dados.matricula} · CR {linha.dados.cr} · {linha.dados.funcao}</p>
-    {!dados&&!erro&&<p>Carregando…</p>}
-    {dados&&<fieldset disabled={!!ocupado} className="rh-contact">
-      <label>Telefone com DDD<input type="tel" value={telefone} onChange={e=>editar(e.target.value)} placeholder="(11) 90000-0000" maxLength={28}/></label>
-      {opcoes.length>1&&<div className="rh-actions">{opcoes.map(n=><button key={n} onClick={()=>editar(exibir(n))}>{exibir(n)}</button>)}</div>}
-      <div className="rh-actions"><button onClick={()=>executar('buscar')}><FiSearch/>{ocupado==='buscar'?'Consultando o Portal…':dados.telefone?'Atualizar pelo G360':'Consultar G360'}</button>
-        <button disabled={!alterado} onClick={()=>executar('salvar')}>{telefone.trim()||!dados.telefone?'Salvar telefone':'Remover telefone'}</button></div>
-      {linha.status==='Pendente'?<><button className="rh-wa" disabled={!dados.telefone||alterado} onClick={()=>executar('whatsapp')}><FaWhatsapp/> Abrir WhatsApp com convite</button>
-      <p><small>O clique registra a tentativa de hoje. Confira o número e envie a mensagem com o link individual no WhatsApp.</small></p></>:<button className="rh-wa" disabled={!dados.telefone||alterado} onClick={()=>executar('whatsapp')}><FaWhatsapp/> Abrir WhatsApp sem convite e registrar tentativa</button>}
-      <hr/><h3>Resultado do contato</h3>
-      <div className="rh-dates"><label>Data<input type="date" value={data} max={hoje()} onChange={e=>datar(e.target.value)}/></label>
-      <label>Conseguiu contato?<select value={situacao} onChange={e=>escolher(e.target.value)}><option value="">Selecione</option><option value="Contato realizado">Sim</option><option value="Sem sucesso">Não</option></select></label></div>
-      <button disabled={!situacao||!data||data>hoje()} onClick={()=>executar('registrar')}>Registrar resultado</button>
-    </fieldset>}
+    {!dados&&!erro&&<p>Carregando contato…</p>}
     {erro&&<p role="alert">{erro}</p>}{msg&&<p role="status">{msg}</p>}
-    {dados&&<><hr/><h3>Histórico de contato</h3>
-      {!dados.historico.length&&<p>Nenhum contato registrado.</p>}
-      {dados.historico.map((h,i)=><div className="rh-history" key={i}><b>{h.situacao}</b><span>{h.dia.split('-').reverse().join('/')}</span><small>{h.nome}</small></div>)}</>}
+    {dados&&<div className="rh-touch">
+      <fieldset disabled={!!ocupado} className="rh-contact">
+        <section>
+          <div className="rh-between"><h3>Telefone com DDD</h3>
+            <button className="rh-text" onClick={()=>executar('buscar')}><FiSearch/>{ocupado==='buscar'?'Consultando…':dados.telefone?'Atualizar pelo G360':'Consultar G360'}</button>
+          </div>
+          <div className="rh-phone-line">
+            <input aria-label="Telefone com DDD" type="tel" value={telefone} onChange={e=>editar(e.target.value)} placeholder="(11) 90000-0000" maxLength={28}/>
+            <button disabled={!alterado} onClick={()=>executar('salvar')}>{telefone.trim()||!dados.telefone?'Salvar':'Remover'}</button>
+          </div>
+          {opcoes.length>1&&<div className="rh-actions">{opcoes.map(n=><button key={n} onClick={()=>editar(exibir(n))}>{exibir(n)}</button>)}</div>}
+          <button className="rh-wa" disabled={!dados.telefone||alterado} onClick={()=>executar('whatsapp')}><FaWhatsapp/> {convite?'Abrir WhatsApp com convite':'Abrir WhatsApp sem convite'}</button>
+          <small>{alterado?'Salve o telefone para abrir o WhatsApp.':!dados.telefone?'Consulte o G360 ou digite o número e salve para abrir a conversa.':convite?'O clique registra a tentativa. Confira o link individual e envie a mensagem no WhatsApp.':'O clique registra a tentativa de hoje. A conversa abre sem o link da entrevista.'}</small>
+        </section>
+        <section>
+          <h3>Resultado do contato</h3>
+          <div className="rh-outcome">
+            <label>Data do contato<input type="date" value={data} max={hoje()} onChange={e=>datar(e.target.value)}/></label>
+            <fieldset><legend>Conseguiu contato?</legend>
+              <div>{[['Sim','Contato realizado',FiCheckCircle],['Não','Sem sucesso',FiXCircle]].map(([t,v,Icone])=>
+                <button key={t} aria-pressed={situacao===v} onClick={()=>escolher(v)}><Icone/>{t}</button>)}</div>
+            </fieldset>
+          </div>
+          <button className="rh-primary" disabled={!situacao||!data||data>hoje()} onClick={()=>executar('registrar')}><FiCheck/> {ocupado==='registrar'?'Registrando…':'Registrar resultado'}</button>
+        </section>
+      </fieldset>
+      <section className="rh-log">
+        <h3><FiClock/> Histórico de contato <span>{dados.historico.length}</span></h3>
+        {!dados.historico.length&&<p>Nenhuma tentativa registrada.</p>}
+        <ol>{dados.historico.map((h,i)=>{
+          const whatsapp=h.situacao==='Tentativa de WhatsApp';
+          const sucesso=h.situacao==='Contato realizado';
+          const Icone=whatsapp?FaWhatsapp:sucesso?FiCheckCircle:FiXCircle;
+          return <li key={i}>
+            <span className={whatsapp?'wa':sucesso?'sim':'nao'}><Icone/></span>
+            <div><b>{h.situacao}</b><small>{h.nome}</small>
+              <Registro dia={h.dia} registrado={h.registrado}/>
+            </div>
+          </li>;
+        })}</ol>
+      </section>
+    </div>}
   </>;
 }
