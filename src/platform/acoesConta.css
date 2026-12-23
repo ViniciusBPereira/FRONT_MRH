@@ -1,0 +1,11 @@
+.conta-botoes{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:16px 0}
+.conta-botoes .conta-perigo{color:#ab2530;border-color:#edbfc3}
+.conta-botoes .conta-excluir,.conta-botoes .conta-excluir:hover{background:#ad1f2d;color:white;border-color:#ad1f2d}
+.conta-dialog{border:none;border-radius:16px;margin:auto;width:min(460px,92vw);padding:24px;max-height:90dvh;overflow:auto;box-sizing:border-box;color:#132b49;box-shadow:0 20px 80px #10223e30}
+.conta-dialog::backdrop{background:rgb(11 29 54 / 50%)}
+.conta-dialog h2{margin:0 0 16px;font-size:22px}
+.conta-dialog p{overflow-wrap:anywhere;font-size:14px;line-height:1.55;margin:12px 0;color:#445b76}
+.conta-dialog label{display:block;margin:16px 0 4px;font-size:14px;font-weight:600}
+.conta-dialog input{display:block;width:100%;padding:11px;margin-top:7px;box-sizing:border-box;border:1px solid #bccfe4;border-radius:8px;font-size:16px}
+.conta-dialog small{color:#50657d}
+.conta-dialog .conta-botoes{justify-content:flex-end;margin:22px 0 0}

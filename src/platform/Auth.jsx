@@ -20,7 +20,7 @@ export function AuthProvider({children}){
     window.addEventListener('focus',refresh);
     return()=>{window.removeEventListener('storage',sincronizar);clearInterval(id);window.removeEventListener('platform:logout',clear);window.removeEventListener('focus',refresh);};
   },[refresh]);
-  async function login(email,senha,lembrar){const {data}=await api.post('/auth/login',{email,senha,lembrar});salvar(data.token,lembrar);setUser(data.usuario);setError('');}
+  async function login(email,senha,lembrar,novaSenha){const {data}=await api.post('/auth/login',{email,senha,lembrar,novaSenha});salvar(data.token,lembrar);setUser(data.usuario);setError('');}
   async function logout(){const token=tokenAtual();try{await api.post('/auth/logout');}finally{if(token===tokenAtual())encerrar();}}
   const can=(app,feature='view')=>(!['seguranca','rh'].includes(app)&&user?.role==='admin') || Boolean(user?.permissions?.[app]?.includes('view') && user?.permissions?.[app]?.includes(feature));
   return <Context.Provider value={{user,loading,error,login,logout,refresh,can}}>{children}</Context.Provider>;
