@@ -1,0 +1,43 @@
+.asos{color:#173453;min-width:0;font-size:15px;line-height:1.5}
+.asos-card{background:white;border:1px solid #d7e3ef;border-radius:14px;padding:clamp(16px,2vw,28px);margin:18px 0;min-width:0}
+.asos h2{font-size:19px;margin:0 0 8px;color:#112e4b}
+.asos p{color:#526980}
+.asos small{display:block;color:#526980;font-size:13px;font-weight:400}
+.asos form{display:grid;gap:16px;max-width:620px;margin-top:14px;justify-items:start}
+.asos form label{display:grid;gap:6px;font-weight:600;font-size:14px;width:100%}
+.asos input[type=file]{width:100%;padding:10px;border:1px solid #bbcede;border-radius:8px;background:white;font:inherit;font-weight:400;box-sizing:border-box}
+.asos input[type=checkbox]{width:19px;height:19px;accent-color:#087c78}
+.asos summary{cursor:pointer;font-weight:600}
+.asos progress{width:100%;height:10px;accent-color:#087c78}
+.asos-acoes,.asos-check{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.asos-acoes{margin:14px 0}
+.asos-tabela{overflow:auto;margin:14px 0;max-height:560px}
+.asos table{width:100%;min-width:640px;border-collapse:collapse;text-align:left}
+.asos :is(th,td){padding:10px;border-bottom:1px solid #dfebf6}
+.asos th{background:#f3f7fc;font-size:13px;position:sticky;top:0}
+.asos .asos-erro{color:#ac3127;font-weight:600}
+.asos .asos-aviso{color:#076863;background:#e2f6f1;border-radius:8px;padding:10px 14px}
+.asos-atencao{background:#fff6dd;border-radius:8px;padding:10px 14px}
+.asos-estado{display:inline-block;border-radius:8px;padding:3px 10px;font-size:13px;font-weight:600;background:#e8eef5;white-space:nowrap}
+.asos-estado.pronto{background:#e2f6f1;color:#076863}
+.asos-estado.sem_para{background:#fff0c7;color:#7a4a00}
+.asos-estado.erro{background:#fde5e2;color:#ac3127}
+.asos .asos-check{flex-direction:row;font-weight:600;font-size:14px}
+.asos fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}
+.asos legend{font-weight:600;margin-bottom:8px}
+.asos input[type=radio]{width:19px;height:19px;accent-color:#087c78;flex:none}
+.asos input[type=email]{width:100%;padding:11px 12px;border:1px solid #bbcede;border-radius:8px;font:inherit;font-weight:400;box-sizing:border-box}
+.asos-estado.enviado{background:#e2f6f1;color:#076863}
+.asos-estado.incerto{background:#fff0c7;color:#7a4a00}
+.asos form fieldset .asos-check{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0;font-weight:400;font-size:15px}
+.asos-status{position:sticky;top:8px;z-index:5;background:#eef4fb;border:1px solid #c9d9ea;border-left:5px solid #7a8da0;border-radius:10px;padding:14px 18px;margin:18px 0;box-shadow:0 4px 14px #1436571a}
+.asos-status strong{font-size:17px;color:#112e4b}
+.asos-status p{margin:4px 0 0}
+.asos-status ol{margin:10px 0 0;padding-left:22px;color:#7a8da0}
+.asos-status .feita{color:#076863}
+.asos-status .atual{color:#112e4b;font-weight:600}
+.asos-status progress{margin-top:10px}
+.asos-status.andamento{border-left-color:#2465dd}
+.asos-status.ok{border-left-color:#087c78;background:#e9f7f3}
+.asos-status.atencao{border-left-color:#d99a1c;background:#fff6dd}
+.asos-status.erro{border-left-color:#ac3127;background:#fdeceA}
