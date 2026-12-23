@@ -5,7 +5,7 @@ import './rh.css';
 
 const publico=axios.create({baseURL:import.meta.env.VITE_API_BASE||'/api',timeout:30000});
 const etapas=['Seu trabalho','Sua experiência','Sua saída','Sua opinião'];
-const grupos=[['genero','escala','horario','funcao','posto','tempo'],['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura'],['tipo','esclarecido','motivo'],['retorno','melhoria','indicacao','comentario']];
+const grupos=[['genero','escala','horario','funcao','posto'],['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura'],['esclarecido','motivo'],['retorno','melhoria','indicacao','comentario']];
 const token=window.location.hash.slice(1);
 function Identificacao({abrir}){
   const [erro,falha]=useState(''),[ocupado,esperar]=useState(false);
@@ -59,7 +59,7 @@ export default function Entrevista(){
       .catch(e=>{if(!controller.signal.aborted)falha(e.response?.data?.mensagem||'Não foi possível abrir a entrevista. Verifique sua conexão.');});
     return ()=>controller.abort();
   },[]);
-  function alterar(id,v){setR(atual=>({...atual,[id]:v,...(id==='tipo'?{esclarecido:''}:{})}));}
+  function alterar(id,v){setR(atual=>({...atual,[id]:v}));}
   function mover(indice){falha('');ir(indice);window.scrollTo(0,0);}
   async function enviar(e){
     e.preventDefault();
@@ -76,10 +76,19 @@ export default function Entrevista(){
       {fim?<div className="rh-success"><FiCheckCircle/><h2>Entrevista recebida</h2><p>Agradecemos por compartilhar sua experiência. Você já pode fechar esta página.</p></div>:!chave?<Identificacao abrir={({chave,form})=>{acessar(chave);setForm(form);setR(form.iniciais);}}/>:!form?<p role="status">{erro||'Abrindo sua entrevista…'}</p>:<>
         <p>Olá, <b>{form.primeiroNome}</b>. {passo===0?'Revise os campos preenchidos e responda com sua opinião.':''}</p>
         <div className="rh-between"><h2>{etapas[passo]}</h2><span>{passo+1} de 4</span></div>
+        {passo===0&&form.tempoCasa&&<p className="rh-tenure">Tempo de casa · <strong>{form.tempoCasa}</strong></p>}
         <progress value={passo+1} max={4}/>
         <form onSubmit={enviar}>
           {form.perguntas.filter(q=>grupos[passo].includes(q.id)).map(({id,titulo,opcoes,opcional})=>{
-            if(id==='esclarecido'&&(!r.tipo||['3','4','5','11','17'].includes(r.tipo.split(' ')[0])))return null;
+            if(id==='melhoria'){
+              const escolhas=r.melhoria||[];
+              return <fieldset key={id} className="rh-multi"><legend>{titulo}</legend>
+                <p>Marque uma ou mais opções.</p>
+                {opcoes.map((v,i)=><label key={v}><input type="checkbox" checked={escolhas.includes(v)}
+                  required={i===0&&!escolhas.length}
+                  onChange={e=>alterar(id,e.target.checked?[...escolhas,v]:escolhas.filter(x=>x!==v))}/>{v}</label>)}
+              </fieldset>;
+            }
             const props={name:id,value:r[id]||'',required:!opcional,onChange:e=>alterar(id,e.target.value)};
             const label=<>{titulo}{opcional&&<small> (opcional)</small>}</>;
             if(opcoes&&opcoes.length<=4)return <fieldset key={id}><legend>{label}</legend><div className="rh-choices">{opcoes.map(v=>

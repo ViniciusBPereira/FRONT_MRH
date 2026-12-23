@@ -3,11 +3,14 @@ import {FiBarChart2,FiCheckCircle,FiClock,FiCopy,FiDownload,FiLink,FiList,FiRefr
 import {api,messageOf} from '../../services/api';
 import {useAuth} from '../Auth';
 import Importar from './Importar';
+import Contato from './Contato';
+import Exportar from './Exportar';
+import Indicadores from './Indicadores';
 import './rh.css';
 
 const data=d=>d?new Date(d.length===10?d+'T12:00:00Z':d).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—';
 const hora=d=>new Date(d).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
-const padrao={busca:'',de:'',ate:'',cr:'',diretor:'',gerente:'',tempo:'',status:'',pagina:1};
+const padrao={contato:'',funcao:'',busca:'',de:'',ate:'',cr:'',diretor:'',gerente:'',tempo:'',status:'',pagina:1};
 
 function Modal({titulo,fechar,children}){
   const ref=useRef(null);
@@ -16,16 +19,21 @@ function Modal({titulo,fechar,children}){
     <div className="rh-between"><h2>{titulo}</h2><button aria-label="Fechar" onClick={fechar}><FiX/></button></div>{children}
   </dialog>;
 }
-function Indicadores({dados}){
-  const [chave,alterar]=useState('motivo');
-  const atual=dados.find(q=>q.k===chave);
-  if(!atual)return null;
-  const base=atual.itens.reduce((s,[,n])=>s+n,0);
-  return <section className="rh-card">
-    <label>Indicador<select value={chave} onChange={e=>alterar(e.target.value)}>{dados.map(q=><option key={q.k} value={q.k}>{q.titulo}</option>)}</select></label>
-    <p>{base} respostas para esta pergunta nos filtros selecionados.</p>
-    {atual.itens.map(([valor,n])=><div key={valor} className="rh-bar"><span>{valor}</span><meter min="0" max={base} value={n}/><b>{n} · {Math.round(n*100/base)}%</b></div>)}
-  </section>;
+function Respostas({linha,itens}){
+  const dados=linha.dados;
+  const blocos=[['Trabalho e contrato',['genero','escala','horario','funcao','posto','tipo']],['Experiência',['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura']],['Desligamento',['esclarecido','motivo']],['Opinião e melhorias',['retorno','melhoria','indicacao','comentario']]];
+  return <>
+    <p>Matrícula {linha.dados.matricula} · {linha.dados.posto}</p><div className="rh-summary">Admissão {data(dados.admissao)} · Último dia {data(linha.dia)}
+      <strong>{linha.tempoCasa||'Tempo de casa indisponível'}</strong>
+      <div>{dados.tipo}</div><small>Entrevista recebida em {hora(linha.respondido)}</small>
+    </div>
+    <Exportar ids={[linha.mrh]}/>
+    {blocos.map(([titulo,ids])=><section key={titulo}><h3>{titulo}</h3><dl>
+      {itens.filter(q=>ids.includes(q.id)).map(q=><div key={q.id}><dt>{q.titulo}</dt>
+        <dd>{Array.isArray(q.valor)?q.valor.map(v=><span className="rh-chip" key={v}>{v}</span>):q.valor||'—'}</dd>
+      </div>)}
+    </dl></section>)}
+  </>;
 }
 function Geral({fechar}){
   const [resultado,set]=useState(),[erro,falha]=useState(''),[copiado,copiar]=useState(false);
@@ -66,8 +74,8 @@ function Detalhe({linha,fechar,atualizar}){
   return <Modal titulo={respondeu?'Entrevista respondida':'Convite individual'} fechar={fechar}>
     <h3>{linha.dados.nome}</h3><p>MRH {linha.mrh} · CR {linha.dados.cr} · {linha.dados.funcao}</p>
     {erro&&<p role="alert">{erro}</p>}
-    {!resultado?!erro&&<p>Carregando…</p>:respondeu?<><p>Recebida em {hora(linha.respondido)}</p><dl>{resultado.map(item=><div key={item.titulo}><dt>{item.titulo}</dt><dd>{item.valor||'Sem resposta'}</dd></div>)}</dl></>:<>
-      <img className="rh-qr" src={resultado.qr} alt="QR Code para responder à entrevista"/>
+    {!resultado?!erro&&<p>Carregando…</p>:respondeu?<Respostas linha={linha} itens={resultado}/>:<>
+        <img className="rh-qr" src={resultado.qr} alt="QR Code para responder à entrevista"/>
       <p>Mostre o código somente a este colaborador. Válido até {hora(resultado.validade)} ou até o envio da resposta.</p>
       <input readOnly aria-label="Link individual" value={resultado.link} onFocus={e=>e.target.select()}/>
       <div className="rh-actions">
@@ -81,6 +89,9 @@ function Detalhe({linha,fechar,atualizar}){
 export default function Painel(){
   const {can}=useAuth();
   const [f,mudar]=useState(padrao),[dados,set]=useState(),[erro,falha]=useState(''),[modal,abrir]=useState(),[versao,atualizar]=useState(0),[analise,mostrar]=useState(false),[msg,avisar]=useState(''),[busy,esperar]=useState(false);
+  const [ids,selecionar]=useState([]);
+  const paginaIds=dados?.linhas.filter(l=>l.respondido).map(l=>l.mrh)||[];
+  const marcar=id=>selecionar(atual=>atual.includes(id)?atual.filter(x=>x!==id):[...atual,id]);
   const recarregar=()=>atualizar(v=>v+1);
   useEffect(()=>{
     const controller=new AbortController();
@@ -93,7 +104,7 @@ export default function Painel(){
     const inicio=setTimeout(buscar,280),timer=setInterval(()=>{if(!document.hidden)buscar();},30000);
     return ()=>{controller.abort();clearTimeout(inicio);clearInterval(timer);};
   },[f,versao]);
-  const filtro=k=>({value:f[k],onChange:e=>mudar({...f,[k]:e.target.value,pagina:1})});
+  const filtro=k=>({value:f[k],onChange:e=>{selecionar([]);mudar({...f,[k]:e.target.value,pagina:1});}});
   const opcoes=k=>[...new Set((dados?.opcoes||[]).map(o=>o[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
   const lista=(k,t,itens=opcoes(k))=><label>{t}<select {...filtro(k)}><option value="">Todos</option>{itens.map(v=><option key={v}>{v}</option>)}</select></label>;
   const r=dados?.resumo,base=r?r.feitas+r.pendentes:0;
@@ -112,26 +123,39 @@ export default function Painel(){
         <label>Último dia de<input type="date" {...filtro('de')}/></label>
         <label>Até<input type="date" {...filtro('ate')}/></label>
         {lista('cr','CR')}{lista('diretor','Diretoria')}{lista('gerente','Gerência')}{lista('tempo','Tempo de empresa',['Até 3 meses','Até 1 ano','De 1 a 3 anos','Acima de 3 anos'])}
-        <button className="rh-text" onClick={()=>mudar(padrao)}>Limpar filtros</button>
+        {lista('funcao','Função')}{lista('contato','Último contato',['Sem registro','Tentativa de WhatsApp','Sem sucesso','Contato realizado'])}
+        <button className="rh-text" onClick={()=>{selecionar([]);mudar(padrao);}}>Limpar filtros</button>
       </section>
       <div className="rh-actions rh-tabs"><button aria-pressed={!analise} onClick={()=>mostrar(false)}><FiList/> Acompanhamento</button>
         {can('rh','respostas')&&<button aria-pressed={analise} onClick={()=>mostrar(true)}><FiBarChart2/> Indicadores</button>}</div>
-      {analise?<Indicadores dados={dados.indicadores}/>:<section className="rh-card">
+      {can('rh','respostas')&&<section className="rh-card rh-between rh-export">
+        <div><b>{ids.length===1?'1 entrevista selecionada':ids.length?ids.length+' entrevistas selecionadas':'Todas as respostas dos filtros'}</b>
+          <small>{ids.length?'A seleção permanece ao trocar de página e vale só para a exportação.':r.feitas===1?'Uma resposta disponível.':'Inclui as '+r.feitas+' entrevistas respondidas em todas as páginas.'}</small></div>
+        <div className="rh-actions">
+          {!analise&&paginaIds.length>0&&<button onClick={()=>selecionar([...new Set([...ids,...paginaIds])])}>Selecionar página</button>}
+          {ids.length>0&&<button className="rh-text" onClick={()=>selecionar([])}>Limpar seleção</button>}
+          <Exportar ids={ids} filtros={f} quantidade={ids.length||r.feitas}/>
+        </div></section>}
+      {analise?<Indicadores dados={dados.indicadores} macro={dados.macro}/>:<section className="rh-card">
         <div className="rh-between"><h2>{dados.total} {dados.total===1?'registro':'registros'}</h2>{lista('status','Situação',['Pendente','Respondida','Futura'])}</div>
-        <div className="rh-scroll"><table><thead><tr>{['Colaborador','Contrato e função','Último dia','Tipo de saída','Entrevista','Ações'].map(k=><th key={k}>{k}</th>)}</tr></thead>
+        <div className="rh-scroll rh-lista"><table><thead><tr>{['Colaborador','Contrato e função','Último dia','Tipo de saída','Entrevista','Contato','Ações'].map(k=><th key={k}>{k}</th>)}</tr></thead>
           <tbody>{dados.linhas.map(l=>{const d=l.dados;return <tr key={l.mrh}>
-            <td><strong>{d.nome}</strong><small>{d.filial} / {d.matricula} · MRH {l.mrh}</small></td>
+            <td>{l.respondido&&can('rh','respostas')&&<input type="checkbox" className="rh-pick" checked={ids.includes(l.mrh)} aria-label={'Selecionar '+d.nome+' MRH '+l.mrh} onChange={()=>marcar(l.mrh)}/>}<strong>{d.nome}</strong><small>{d.filial} / {d.matricula} · MRH {l.mrh}</small></td>
             <td>CR {d.cr} · {d.posto}<small>{d.funcao}</small></td>
-            <td>{data(l.dia)}<small>{d.tempo}</small></td><td>{d.tipo}</td>
+            <td>{data(l.dia)}<small>{l.tempoCasa||'Tempo indisponível'}</small></td><td>{d.tipo}</td>
             <td><span className={'rh-badge '+l.status}>{l.status}</span><small>{l.respondido?hora(l.respondido):l.validade?'Link ativo':''}</small></td>
-            <td>{l.respondido&&can('rh','respostas')?<button onClick={()=>abrir(l)}>Respostas</button>:l.status==='Pendente'&&can('rh','operar')?<button onClick={()=>abrir(l)}><FiLink/> Link e QR</button>:'—'}</td>
+            <td><span>{l.contato||'Sem registro'}</span><small>{l.data_contato&&data(l.data_contato)}</small></td>
+            <td><div className="rh-row-actions">
+              {l.respondido&&can('rh','respostas')?<button onClick={()=>abrir(l)}>Respostas</button>:l.status==='Pendente'&&can('rh','operar')?<button onClick={()=>abrir(l)}><FiLink/> Link e QR</button>:null}
+              {can('rh','operar')&&<button onClick={()=>abrir({contatar:l})}>Contato</button>}
+            </div></td>
           </tr>;})}</tbody></table></div>
         {!dados.total&&<p className="rh-empty">{dados.ultima?'Nenhuma rescisão encontrada com esses filtros.':'Sincronize as rescisões do Portal para começar.'}</p>}
         {dados.total>25&&<div className="rh-actions"><button disabled={dados.pagina<=1} onClick={()=>mudar({...f,pagina:dados.pagina-1})}>Anterior</button>
           Página {dados.pagina} de {Math.ceil(dados.total/25)}<button disabled={dados.pagina*25>=dados.total} onClick={()=>mudar({...f,pagina:dados.pagina+1})}>Próxima</button></div>}
       </section>}
     </>}
-    {modal==='geral'?<Geral fechar={fechar}/>:modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();mudar(padrao);recarregar();}}/></Modal>:
+    {modal?.contatar?<Modal titulo="Contato com o colaborador" fechar={fechar}><Contato linha={modal.contatar} atualizar={recarregar}/></Modal>:modal==='geral'?<Geral fechar={fechar}/>:modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();selecionar([]);mudar(padrao);recarregar();}}/></Modal>:
       modal&&<Detalhe linha={modal} fechar={()=>{fechar();recarregar();}} atualizar={recarregar}/>}
   </div>;
 }
