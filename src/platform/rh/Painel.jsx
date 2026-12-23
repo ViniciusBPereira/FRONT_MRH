@@ -27,6 +27,27 @@ function Indicadores({dados}){
     {atual.itens.map(([valor,n])=><div key={valor} className="rh-bar"><span>{valor}</span><meter min="0" max={base} value={n}/><b>{n} · {Math.round(n*100/base)}%</b></div>)}
   </section>;
 }
+function Geral({fechar}){
+  const [resultado,set]=useState(),[erro,falha]=useState(''),[copiado,copiar]=useState(false);
+  useEffect(()=>{
+    const controller=new AbortController();
+    api.get('/rh/qr-geral',{signal:controller.signal}).then(({data})=>set(data))
+      .catch(e=>{if(!controller.signal.aborted)falha(messageOf(e));});
+    return ()=>controller.abort();
+  },[]);
+  return <Modal titulo="QR Code geral" fechar={fechar}>
+    {erro&&<p role="alert">{erro}</p>}
+    {!resultado?!erro&&<p>Carregando…</p>:<>
+      <img className="rh-qr" src={resultado.qr} alt="QR Code geral para a entrevista de desligamento"/>
+      <p>Imprima este código para o atendimento do RH. Cada colaborador informa o nome completo e a matrícula para abrir a própria entrevista.</p>
+      <input readOnly aria-label="Link geral" value={resultado.link} onFocus={e=>e.target.select()}/>
+      <div className="rh-actions">
+        <button className="rh-primary" onClick={async()=>{try{await navigator.clipboard.writeText(resultado.link);copiar(true);}catch{falha('Selecione e copie o link acima.');}}}><FiCopy/>{copiado?'Copiado':'Copiar link'}</button>
+        <a className="rh-download" href={resultado.qr} download="entrevista-geral.png"><FiDownload/> Baixar QR Code</a>
+      </div>
+    </>}
+  </Modal>;
+}
 function Detalhe({linha,fechar,atualizar}){
   const [resultado,set]=useState(),[erro,falha]=useState(''),[copiado,copiar]=useState(false);
   const respondeu=!!linha.respondido,url='/rh/'+linha.mrh;
@@ -81,6 +102,7 @@ export default function Painel(){
     <div className="rh-between"><div><span className="eyebrow">RH · GESTÃO DE PESSOAS</span><h1>Entrevistas de desligamento</h1>
       <p>{dados?.ultima?'Última importação em '+hora(dados.ultima.criado)+' · '+dados.ultima.gravadas+' rescisões elegíveis ou futuras':'Acompanhe as rescisões encerradas do Portal GPS.'}</p></div>
       <div className="rh-actions"><button disabled={busy} onClick={recarregar}><FiRefreshCw/> Atualizar</button>
+      {can('rh','operar')&&<button onClick={()=>abrir('geral')}><FiLink/> QR Code geral</button>}
       {can('rh','sincronizar')&&<button className="rh-primary" onClick={()=>abrir('importar')}>Sincronizar MRHs</button>}</div></div>
     {erro&&<p role="alert">{erro}</p>}{msg&&<p role="status">{msg}</p>}
     {r&&<>
@@ -109,7 +131,7 @@ export default function Painel(){
           Página {dados.pagina} de {Math.ceil(dados.total/25)}<button disabled={dados.pagina*25>=dados.total} onClick={()=>mudar({...f,pagina:dados.pagina+1})}>Próxima</button></div>}
       </section>}
     </>}
-    {modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();mudar(padrao);recarregar();}}/></Modal>:
+    {modal==='geral'?<Geral fechar={fechar}/>:modal==='importar'?<Modal titulo="Sincronizar rescisões" fechar={fechar}><Importar concluir={v=>{avisar(v.gravadas+' rescisões processadas. '+v.bloqueadas+' fora do acompanhamento.');fechar();mudar(padrao);recarregar();}}/></Modal>:
       modal&&<Detalhe linha={modal} fechar={()=>{fechar();recarregar();}} atualizar={recarregar}/>}
   </div>;
 }
