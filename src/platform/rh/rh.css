@@ -70,3 +70,10 @@
 .rh-success svg{font-size:42px;color:var(--accent)}
 @media(max-width:1000px){.rh-kpis,.rh-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.rh-public{padding:0;background:white}.rh-paper{border-radius:0;border-width:5px 0 0;box-shadow:none}.rh-kpis section{padding:13px}.rh-kpis svg{display:none}.rh-card{padding:14px}.rh-scroll{margin:12px -14px}.rh-dates,.rh-filters,.rh-bar{grid-template-columns:1fr}.rh-bar{gap:2px}.rh-bar b{text-align:left}.rh-modal{padding:16px}.rh-between h2{font-size:17px}.rh-panel button{white-space:normal}.rh-panel .rh-actions{gap:6px}}
+
+.rh-opcoes{display:grid;gap:12px;margin:18px 0}
+.rh-public .rh-opcoes button{justify-content:space-between;white-space:normal;text-align:left;line-height:1.45;padding:16px;min-width:0}
+.rh-opcoes button span{min-width:0;overflow-wrap:anywhere}
+.rh-opcoes button small{display:block;font-size:14px;margin-top:5px}
+.rh-opcoes button svg{flex:none;color:var(--accent);font-size:21px}
+.rh-public .rh-opcoes button:hover{border-color:var(--accent);background:#effaf8}

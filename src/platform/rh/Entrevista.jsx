@@ -9,23 +9,39 @@ const grupos=[['genero','escala','horario','funcao','posto','tempo'],['recepcao'
 const token=window.location.hash.slice(1);
 function Identificacao({abrir}){
   const [erro,falha]=useState(''),[ocupado,esperar]=useState(false);
-  async function buscar(event){
-    event.preventDefault();
+  const [nome,digitar]=useState(''),[opcoes,listar]=useState(null);
+  async function buscar(escolha){
     if(ocupado)return;
-    const campos=new FormData(event.currentTarget);
     esperar(true);falha('');
     try{
-      const {data}=await publico.post('/entrevista/identificar',{nome:campos.get('nome')});
-      abrir(data);
+      const {data}=await publico.post('/entrevista/identificar',{nome,escolha});
+      if(data.opcoes)listar(data.opcoes);
+      else abrir(data);
       window.scrollTo(0,0);
-    }catch(e){falha(e.response?.data?.mensagem||'Não foi possível consultar a entrevista. Verifique sua conexão.');}
-    finally{esperar(false);}
+    }catch(e){
+      if(e.response?.status===404)listar(null);
+      falha(e.response?.data?.mensagem||'Não foi possível consultar a entrevista. Verifique sua conexão.');
+    }finally{esperar(false);}
   }
-  return <form onSubmit={buscar} autoComplete="off">
+  if(opcoes)return <section aria-label="Seleção de cadastro">
+    <h2>Qual é o seu cadastro?</h2>
+    <p>Encontramos mais de um cadastro com esse nome. Confira a matrícula, o CR e a função antes de continuar.</p>
+    <div className="rh-opcoes" aria-busy={ocupado}>
+      {opcoes.map(o=><button type="button" key={o.escolha} disabled={ocupado} onClick={()=>buscar(o.escolha)}>
+        <span><strong>{o.nome} · Matrícula {o.matricula}</strong>
+        <small>CR {o.cr} · {o.funcao||'Função não informada'}</small></span><FiChevronRight aria-hidden="true"/>
+      </button>)}
+    </div>
+    {ocupado&&<p role="status">Abrindo sua entrevista…</p>}
+    {erro&&<p role="alert">{erro}</p>}
+    <button type="button" disabled={ocupado} onClick={()=>{listar(null);falha('');}}>Voltar</button>
+    <p className="rh-note">Em caso de dúvida, peça o QR Code individual ao RH.</p>
+  </section>;
+  return <form onSubmit={e=>{e.preventDefault();buscar();}} autoComplete="off">
     <h2>Encontre sua entrevista</h2>
     <p>Digite seu nome completo como consta no cadastro do RH.</p>
     <label className="rh-field">Nome completo
-      <input name="nome" autoCapitalize="words" maxLength={200} required placeholder="Como consta no seu cadastro"/>
+      <input name="nome" disabled={ocupado} value={nome} onChange={e=>digitar(e.target.value)} autoCapitalize="words" maxLength={200} required placeholder="Como consta no seu cadastro"/>
     </label>
     {erro&&<p role="alert">{erro}</p>}
     <div className="rh-actions"><button className="rh-primary" disabled={ocupado}>{ocupado?'Buscando…':'Abrir minha entrevista'} <FiChevronRight/></button></div>
