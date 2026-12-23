@@ -39,7 +39,7 @@ function Geral({fechar}){
     {erro&&<p role="alert">{erro}</p>}
     {!resultado?!erro&&<p>Carregando…</p>:<>
       <img className="rh-qr" src={resultado.qr} alt="QR Code geral para a entrevista de desligamento"/>
-      <p>Imprima este código para o atendimento do RH. Cada colaborador informa o nome completo e a matrícula para abrir a própria entrevista.</p>
+      <p>Imprima este código para o atendimento do RH. O colaborador informa apenas o nome completo. Use em local reservado, pois outra pessoa que saiba o nome também poderá abrir a entrevista.</p>
       <input readOnly aria-label="Link geral" value={resultado.link} onFocus={e=>e.target.select()}/>
       <div className="rh-actions">
         <button className="rh-primary" onClick={async()=>{try{await navigator.clipboard.writeText(resultado.link);copiar(true);}catch{falha('Selecione e copie o link acima.');}}}><FiCopy/>{copiado?'Copiado':'Copiar link'}</button>

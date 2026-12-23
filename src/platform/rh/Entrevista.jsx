@@ -15,7 +15,7 @@ function Identificacao({abrir}){
     const campos=new FormData(event.currentTarget);
     esperar(true);falha('');
     try{
-      const {data}=await publico.post('/entrevista/identificar',{nome:campos.get('nome'),matricula:campos.get('matricula')});
+      const {data}=await publico.post('/entrevista/identificar',{nome:campos.get('nome')});
       abrir(data);
       window.scrollTo(0,0);
     }catch(e){falha(e.response?.data?.mensagem||'Não foi possível consultar a entrevista. Verifique sua conexão.');}
@@ -23,16 +23,13 @@ function Identificacao({abrir}){
   }
   return <form onSubmit={buscar} autoComplete="off">
     <h2>Encontre sua entrevista</h2>
-    <p>Confirme seus dados para abrir o formulário com as informações do seu contrato já preenchidas.</p>
+    <p>Digite seu nome completo como consta no cadastro do RH.</p>
     <label className="rh-field">Nome completo
       <input name="nome" autoCapitalize="words" maxLength={200} required placeholder="Como consta no seu cadastro"/>
     </label>
-    <label className="rh-field">Matrícula
-      <input name="matricula" inputMode="numeric" maxLength={20} required placeholder="Inclua os zeros à esquerda"/>
-    </label>
     {erro&&<p role="alert">{erro}</p>}
     <div className="rh-actions"><button className="rh-primary" disabled={ocupado}>{ocupado?'Buscando…':'Abrir minha entrevista'} <FiChevronRight/></button></div>
-    <p className="rh-note"><FiLock/> Sem a matrícula? Peça ao RH o QR Code individual. Suas respostas são identificadas.</p>
+    <p className="rh-note"><FiLock/> Suas respostas serão vinculadas ao seu desligamento. Se precisar de ajuda, procure o RH.</p>
   </form>;
 }
 export default function Entrevista(){
