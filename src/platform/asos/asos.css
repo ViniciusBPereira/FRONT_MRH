@@ -29,7 +29,7 @@
 .asos input[type=email]{width:100%;padding:11px 12px;border:1px solid #bbcede;border-radius:8px;font:inherit;font-weight:400;box-sizing:border-box}
 .asos-estado.enviado{background:#e2f6f1;color:#076863}
 .asos-estado.incerto{background:#fff0c7;color:#7a4a00}
-.asos form fieldset .asos-check{display:flex;flex-direction:row;align-items:center;gap:10px;margin:0;font-weight:400;font-size:15px}
+.asos form fieldset .asos-check{display:flex;flex-flow:row nowrap;align-items:center;gap:10px;margin:0;font-weight:400;font-size:15px}
 .asos-status{position:sticky;top:8px;z-index:5;background:#eef4fb;border:1px solid #c9d9ea;border-left:5px solid #7a8da0;border-radius:10px;padding:14px 18px;margin:18px 0;box-shadow:0 4px 14px #1436571a}
 .asos-status strong{font-size:17px;color:#112e4b}
 .asos-status p{margin:4px 0 0}

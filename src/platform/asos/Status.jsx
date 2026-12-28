@@ -26,7 +26,7 @@ export default function Status({busca,lote,children}){
   }else if(processando){
     tipo='andamento';titulo=`${envio?'Enviando e-mails':'Criando rascunhos'}: ${feitos} de ${total}`;
     texto=(atual?`Agora: ${atual.gerente}. `:'')+'Pode fechar a página; o servidor continua.';
-  }else if(busca?.erro){
+  }else if(busca?.erro&&(!lote||new Date(lote.criado_em)<busca.inicio)){
     tipo='erro';titulo='A busca não terminou';texto=busca.erro;
   }else if(busca&&(!lote||new Date(lote.criado_em)<busca.inicio)){
     tipo='ok';titulo='Busca concluída às '+hora(busca.fim);
