@@ -138,8 +138,12 @@ export default function Painel(){
   });
 
   const itens=lote?.rascunhos||[],pendentes=itens.filter(r=>r.estado==='pendente').length;
+  const problemas=itens.filter(r=>['sem_para','incerto','erro'].includes(r.estado)),terminou=!andamento&&!pendentes;
+  const tabela=lista=><div className="asos-tabela"><table><thead><tr><th>Gerente</th><th>Situação</th><th>Destinatário ou detalhe</th></tr></thead>
+    <tbody>{lista.map(r=><tr key={r.id}><td>{r.gerente}</td><td><span className={'asos-estado '+r.estado}>{estados[r.estado]}</span></td>
+      <td>{r.detalhe}{operar&&r.estado==='erro'&&r.tem_arquivo&&<button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>window.confirm('Conferiu a pasta Rascunhos? Tentar de novo pode criar um rascunho repetido.')&&comando(`/rascunhos/${r.id}/repetir`)}>Tentar de novo</button>}</td></tr>)}</tbody></table></div>;
   if(!base)return <p>{erro||'Carregando…'}</p>;
-  const feitos=itens.filter(r=>['pronto','sem_para','enviado','incerto'].includes(r.estado)).length;
+  const feitos=itens.filter(r=>['pronto','sem_para','enviado','incerto','erro'].includes(r.estado)).length;
   return <div className="asos">
     <div className="page-heading"><div><span className="eyebrow">SAÚDE OCUPACIONAL</span><h1>ASOs vencidos e a vencer</h1>
       <p>Busque as listas no SmartVC e mande a cada gerente a planilha dos seus colaboradores.</p></div></div>
@@ -209,9 +213,11 @@ export default function Painel(){
     {lote&&<section className="asos-card"><h2>{lote.modo==='enviar'?'Último envio':'Últimos rascunhos'}</h2>
       <p>{feitos} de {itens.length} processados · {new Date(lote.criado_em).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})} · {lote.usuario}</p>
       <progress value={feitos} max={itens.length} aria-label="Andamento"/>
-      <div className="asos-tabela"><table><thead><tr><th>Gerente</th><th>Situação</th><th>Destinatário ou detalhe</th></tr></thead>
-        <tbody>{itens.map(r=><tr key={r.id}><td>{r.gerente}</td><td><span className={'asos-estado '+r.estado}>{estados[r.estado]}</span></td>
-          <td>{r.detalhe}{operar&&r.estado==='erro'&&r.tem_arquivo&&<button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>window.confirm('Conferiu a pasta Rascunhos? Tentar de novo pode criar um rascunho repetido.')&&comando(`/rascunhos/${r.id}/repetir`)}>Tentar de novo</button>}</td></tr>)}</tbody></table></div>
+      {terminou&&problemas.length>0?<>
+        <h3>Precisam da sua atenção ({problemas.length})</h3>{tabela(problemas)}
+        {lote.modo==='enviar'&&<p>Se o e-mail de um gerente não foi encontrado, preencha o endereço dele na planilha de e-mails e importe de novo em "Substituir a base".</p>}
+        {problemas.length<itens.length&&<><h3>Demais gerentes ({itens.length-problemas.length})</h3>{tabela(itens.filter(r=>!problemas.includes(r)))}</>}
+      </>:tabela(itens)}
       <p>{lote.modo==='enviar'?'Os que ficaram em "Conferir rascunho" não foram enviados e estão nos Rascunhos da conta compartilhada.':'Confira o destinatário e a planilha em Rascunhos, na conta compartilhada, antes de enviar.'}</p>
     </section>}
   </div>;
