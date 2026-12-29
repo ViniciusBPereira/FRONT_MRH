@@ -64,6 +64,15 @@ export async function lerBuscada({base64,total},nome){
   return linhas;
 }
 
+// Do arquivo de login, só sai deste navegador o que é do SmartVC.
+export function lerLogin(texto){
+  let itens;
+  try{itens=JSON.parse(texto).origins.find(o=>o.origin==='https://cliente.smartvc.com.br').localStorage;}catch{/* tratado abaixo */}
+  itens=Array.isArray(itens)?itens.filter(i=>!/recaptcha/i.test(i?.name)).map(({name,value})=>({name,value})):[];
+  if(!itens.some(i=>i.name==='refreshToken'&&i.value))throw Error('Este arquivo não tem um login do SmartVC. Escolha o arquivo sessao.json.');
+  return itens;
+}
+
 // Confere se cada arquivo está no campo certo antes de juntar.
 export function conferirListas(vencidos,aVencer){
   if(!vencidos.some(l=>situacao(l['status do aso'])===VENCIDO))throw Error('O primeiro arquivo não parece ser a lista de Vencidos.');

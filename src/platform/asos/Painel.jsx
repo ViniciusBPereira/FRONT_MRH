@@ -2,7 +2,7 @@ import {useCallback,useEffect,useState} from 'react';
 import {FiDownload,FiPlay,FiSearch,FiSquare} from 'react-icons/fi';
 import {useAuth} from '../Auth';
 import {api,messageOf} from '../../services/api';
-import {VENCIDO,SEM_ASO,A_VENCER,agrupar,conferirListas,gerarPlanilha,hojeUtc,lerBase,lerBuscada,lerExportacao,montarAssunto,montarTexto,nomeArquivo,paraBase64} from './planilhas';
+import {VENCIDO,SEM_ASO,A_VENCER,agrupar,conferirListas,gerarPlanilha,hojeUtc,lerBase,lerBuscada,lerExportacao,lerLogin,montarAssunto,montarTexto,nomeArquivo,paraBase64} from './planilhas';
 import Status from './Status';
 import './asos.css';
 
@@ -93,6 +93,16 @@ export default function Painel(){
       setBusca(b=>({...b,fim:Date.now(),vencidos:v.length,aVencer:a.length}));
       return gerentes;
   }
+  const enviarLogin=e=>{
+    e.preventDefault();
+    const form=e.currentTarget,arquivo=new FormData(form).get('login');
+    executar('login',async()=>{
+      const itens=lerLogin(await arquivo.text());
+      await api.post(url+'/smartvc/sessao',{itens},{timeout:180000});
+      form.reset();setBusca(null);
+      setAviso('Login do SmartVC salvo no servidor. Já pode buscar.');
+    });
+  };
   const alternar=nome=>marcar(atual=>{const n=new Set(atual);if(!n.delete(nome))n.add(nome);return n;});
   // modo: rascunho, teste (envia para um único e-mail de teste) ou enviar.
   async function mandar(gerentes,modo){
@@ -164,6 +174,12 @@ export default function Painel(){
         {!ocupado&&(andamento||(modo!=='conferir'&&pendentes>0))&&<small>{andamento?'Botão bloqueado até a fila atual terminar.':'Botão bloqueado: há itens parados na fila. Clique em Continuar ou Parar no painel de status.'}</small>}
         <small>O CPF não é guardado no servidor nem vai para as planilhas.</small>
       </form>
+      {can('asos','configurar')&&<details open={/pediu login/.test(busca?.erro||'')||undefined}><summary>Login do SmartVC</summary>
+        <p>Use quando a busca pedir login. Entre no SmartVC no seu computador e envie aqui o arquivo sessao.json. Ele vale como uma senha: não mande para ninguém.</p>
+        <form onSubmit={enviarLogin}>
+          <label>Arquivo do login (sessao.json)<input type="file" name="login" accept=".json" required/></label>
+          <button className="button" disabled={Boolean(ocupado)}>{ocupado==='login'?'Entrando no SmartVC…':'Enviar login ao servidor'}</button>
+        </form></details>}
       <details><summary>O SmartVC está fora do ar? Envie os arquivos exportados</summary>
       <p>Na tela Vencidos, marque "Ver todos" no filtro antes de exportar. Sem isso, o SmartVC traz só os últimos 3 meses.</p>
       <form onSubmit={montar}>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
-import {agrupar,conferirListas,formatarNome,gerarPlanilha,lerBase,lerBuscada,lerExportacao,montarAssunto,montarTexto,nomeArquivo} from '../src/platform/asos/planilhas.js';
+import {agrupar,conferirListas,formatarNome,gerarPlanilha,lerBase,lerBuscada,lerExportacao,lerLogin,montarAssunto,montarTexto,nomeArquivo} from '../src/platform/asos/planilhas.js';
 
 async function xlsx(name,linhas){
   const livro=new ExcelJS.Workbook(),aba=livro.addWorksheet('a');
@@ -49,4 +49,10 @@ test('ASOs: lista buscada incompleta é recusada',async()=>{
 test('ASOs: arquivo sem as colunas esperadas é recusado',async()=>{
   await assert.rejects(async()=>lerExportacao(await xlsx('x.xlsx',[['Nome'],['a']])),/faltam as colunas/);
   assert.equal(formatarNome("JOÃO D'AVILA DA SILVA E SOUZA"),"João D'avila da Silva e Souza");
+});
+test('ASOs: do arquivo de login só sai o que é do SmartVC',()=>{
+  const sessao=itens=>JSON.stringify({cookies:[{name:'c',value:'outro'}],origins:[{origin:'https://www.google.com',localStorage:[{name:'g',value:'outro'}]},
+    {origin:'https://cliente.smartvc.com.br',localStorage:itens}]});
+  assert.deepEqual(lerLogin(sessao([{name:'refreshToken',value:'a',x:1},{name:'_grecaptcha',value:'b'}])),[{name:'refreshToken',value:'a'}]);
+  for(const ruim of ['x','{}',sessao([]),sessao([{name:'refreshToken',value:''}])])assert.throws(()=>lerLogin(ruim),/sessao\.json/);
 });
