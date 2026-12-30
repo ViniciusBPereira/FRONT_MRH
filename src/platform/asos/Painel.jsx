@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {FiDownload,FiPlay,FiSearch,FiSquare} from 'react-icons/fi';
+import {FiDownload,FiPause,FiPlay,FiSearch,FiX} from 'react-icons/fi';
 import {useAuth} from '../Auth';
 import {api,messageOf} from '../../services/api';
 import {VENCIDO,SEM_ASO,A_VENCER,agrupar,conferirListas,gerarPlanilha,hojeUtc,lerBase,lerBuscada,lerExportacao,lerLogin,montarAssunto,montarTexto,nomeArquivo,paraBase64} from './planilhas';
@@ -139,6 +139,7 @@ export default function Painel(){
 
   const itens=lote?.rascunhos||[],pendentes=itens.filter(r=>r.estado==='pendente').length;
   const problemas=itens.filter(r=>['sem_para','incerto','erro'].includes(r.estado)),terminou=!andamento&&!pendentes;
+  const comErro=itens.filter(r=>r.estado==='erro'&&r.tem_arquivo).length;
   const tabela=lista=><div className="asos-tabela"><table><thead><tr><th>Gerente</th><th>Situação</th><th>Destinatário ou detalhe</th></tr></thead>
     <tbody>{lista.map(r=><tr key={r.id}><td>{r.gerente}</td><td><span className={'asos-estado '+r.estado}>{estados[r.estado]}</span></td>
       <td>{r.detalhe}{operar&&r.estado==='erro'&&r.tem_arquivo&&<button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>window.confirm('Conferiu a pasta Rascunhos? Tentar de novo pode criar um rascunho repetido.')&&comando(`/rascunhos/${r.id}/repetir`)}>Tentar de novo</button>}</td></tr>)}</tbody></table></div>;
@@ -150,7 +151,11 @@ export default function Painel(){
     <Status busca={busca} lote={lote}>
       {operar&&pendentes>0&&<div className="asos-acoes">
         {pendentes>0&&!andamento&&<button type="button" className="button primary" disabled={Boolean(ocupado)} onClick={()=>comando('/continuar')}><FiPlay/> {ocupado==='fila'?'Tentando…':'Continuar'}</button>}
-        {pendentes>0&&<button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>window.confirm('Cancelar os que ainda estão na fila?')&&comando('/parar')}><FiSquare/> Parar</button>}
+        {andamento&&!lote.aviso&&<button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>comando('/pausar')}><FiPause/> Pausar</button>}
+        <button type="button" className="button" disabled={Boolean(ocupado)} onClick={()=>window.confirm(`Cancelar de vez os ${pendentes} que faltam? Não dá para retomar depois. Para só dar um tempo, use Pausar.`)&&comando('/parar')}><FiX/> Cancelar o que falta</button>
+      </div>}
+      {operar&&terminou&&comErro>0&&(lote.modo!=='enviar'||podeEnviar)&&<div className="asos-acoes">
+        <button type="button" className="button primary" disabled={Boolean(ocupado)} onClick={()=>window.confirm(`${lote.modo==='enviar'?'Retomar o ENVIO':'Retomar a criação de rascunhos'} dos ${comErro} que deram erro? Se a mensagem já estiver nos Rascunhos, pode ficar repetida lá.`)&&comando('/repetir-erros')}><FiPlay/> {ocupado==='fila'?'Retomando…':`Retomar os ${comErro} com erro`}</button>
       </div>}
     </Status>
     {erro&&<p role="alert" className="asos-erro">{erro}</p>}
@@ -175,7 +180,7 @@ export default function Painel(){
         </fieldset>
         {modo==='teste'&&<label>E-mail que vai receber o teste<input type="email" required value={emailTeste} onChange={e=>setEmailTeste(e.target.value)}/></label>}
         <button className="button primary" disabled={Boolean(ocupado)||andamento||(modo!=='conferir'&&pendentes>0)}><FiSearch/> {ocupado==='buscar'?'Buscando…':'Buscar no SmartVC'}</button>
-        {!ocupado&&(andamento||(modo!=='conferir'&&pendentes>0))&&<small>{andamento?'Botão bloqueado até a fila atual terminar.':'Botão bloqueado: há itens parados na fila. Clique em Continuar ou Parar no painel de status.'}</small>}
+        {!ocupado&&(andamento||(modo!=='conferir'&&pendentes>0))&&<small>{andamento?'Botão bloqueado até a fila atual terminar.':'Botão bloqueado: há itens parados na fila. Clique em Continuar ou em Cancelar o que falta, no painel de status.'}</small>}
         <small>O CPF não é guardado no servidor nem vai para as planilhas.</small>
       </form>
       {can('asos','configurar')&&<details open={/pediu login/.test(busca?.erro||'')||undefined}><summary>Login do SmartVC</summary>

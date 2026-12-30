@@ -23,6 +23,9 @@ export default function Status({busca,lote,children}){
   if(buscando){
     tipo='andamento';titulo='Buscando no SmartVC';
     texto=`Tempo: ${duracao(Math.max(0,Math.round((agora-busca.inicio)/1000)))}. Costuma levar cerca de 1 minuto. Deixe esta página aberta.`;
+  }else if(processando&&lote.aviso){
+    tipo='atencao';titulo=`Pausando: ${feitos} de ${total}`;
+    texto=(atual?`Terminando ${atual.gerente}. `:'')+'Os outros ficam guardados até você clicar em Continuar.';
   }else if(processando){
     tipo='andamento';titulo=`${envio?'Enviando e-mails':'Criando rascunhos'}: ${feitos} de ${total}`;
     texto=(atual?`Agora: ${atual.gerente}. `:'')+'Pode fechar a página; o servidor continua.';
@@ -31,10 +34,10 @@ export default function Status({busca,lote,children}){
   }else if(busca&&(!lote||new Date(lote.criado_em)<busca.inicio)){
     tipo='ok';titulo='Busca concluída às '+hora(busca.fim);
     texto=`${busca.vencidos} vencidos e ${busca.aVencer} a vencer. Confira a relação abaixo.`+
-      (parada?` Há uma fila anterior parada, com ${naFila} item(ns): continue ou pare antes de criar outra.`:'');
+      (parada?` Há uma fila anterior parada, com ${naFila} item(ns): continue ou cancele antes de criar outra.`:'');
   }else if(parada){
-    tipo='atencao';titulo=`Fila parada: faltam ${naFila} de ${total}`;
-    texto=(lote.aviso?lote.aviso+' ':'')+'Clique em Continuar para retomar ou em Parar para cancelar o que falta.';
+    tipo='atencao';titulo=`${/^Pausado por/.test(lote.aviso||'')?'Fila pausada':'Fila parada'}: faltam ${naFila} de ${total}`;
+    texto=(lote.aviso?lote.aviso+' ':'')+'Clique em Continuar para retomar de onde parou.';
   }else if(total>0){
     tipo=conferir?'atencao':'ok';
     titulo=`${envio?'Envio concluído':'Rascunhos concluídos'}: ${conta('pronto','enviado')} de ${total}`;
