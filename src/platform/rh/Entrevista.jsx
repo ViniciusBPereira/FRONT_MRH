@@ -5,7 +5,7 @@ import './rh.css';
 
 const publico=axios.create({baseURL:import.meta.env.VITE_API_BASE||'/api',timeout:30000});
 const etapas=['Seu trabalho','Sua experiência','Sua saída','Sua opinião'];
-const grupos=[['genero','escala','horario','funcao','posto'],['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura'],['esclarecido','motivo'],['retorno','melhoria','indicacao','comentario']];
+const grupos=[['genero','escala','horario','funcao','posto'],['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura'],['conhecimentoPrevio','esclarecido','motivo'],['retorno','melhoria','indicacao','comentario']];
 const token=window.location.hash.slice(1);
 function Identificacao({abrir}){
   const [erro,falha]=useState(''),[ocupado,esperar]=useState(false);

@@ -36,7 +36,7 @@ function Respostas({linha,itens}){
   const [grupo,exibir]=useState(0);
   const dados=linha.dados;
   const blocos=[
-    ['Desligamento',FiLogOut,['motivo','esclarecido','tipo','retorno','indicacao']],
+    ['Desligamento',FiLogOut,['motivo','conhecimentoPrevio','esclarecido','tipo','retorno','indicacao']],
     ['Experiência',FiStar,['recepcao','treinamento','atividades','lideranca','relacao','materiais','estrutura']],
     ['Melhorias',FiMessageSquare,['melhoria','comentario']],
     ['Contrato',FiBriefcase,['genero','escala','horario','funcao','posto']]
